@@ -273,7 +273,6 @@ package body Strings is
       Patterns_Not_Covered : in out String_Sets.Set)
    is
       use Ada.Characters.Handling;
-      use String_Vectors;
 
       Pattern_Length : constant Natural := Natural (Patterns_List.Length);
       Regexps        : array (1 .. Pattern_Length) of GNAT.Regexp.Regexp;
@@ -282,49 +281,6 @@ package body Strings is
       Matching_Strings : String_Vectors.Vector;
       --  Result holder for Strings_List
 
-      procedure Process_String (C : Cursor);
-      --  Try matching the string in Strings_List referenced by C against each
-      --  pattern. If there is a match, add the String to Matching_Strings.
-      --  Also mark as covered every pattern that matched.
-
-      --------------------
-      -- Process_String --
-      --------------------
-
-      procedure Process_String (C : Cursor) is
-         Str       : constant Unbounded_String := +To_Lower (+Element (C));
-         Str_Added : Boolean := False;
-      begin
-         for I in Regexps'Range loop
-            if GNAT.Regexp.Match (+Str, Regexps (I)) then
-               if not Str_Added then
-                  Matching_Strings.Append (Str);
-                  Str_Added := True;
-               end if;
-
-               --  A unit matching this pattern was found; the pattern is
-               --  covered. Remove it from Patterns_Not_Covered.
-
-               declare
-                  Pattern : constant Unbounded_String :=
-                    Patterns_List.Element (I);
-                  Cur     : String_Sets.Cursor :=
-                    Patterns_Not_Covered.Find (Pattern);
-               begin
-                  if String_Sets.Has_Element (Cur) then
-                     Patterns_Not_Covered.Delete (Cur);
-                  end if;
-               end;
-
-            --  Continue the search in case other patterns match Str so that
-            --  we can mark them as covered as well.
-
-            end if;
-         end loop;
-      end Process_String;
-
-      --  Start of processing for Match_Pattern_List
-
    begin
       for I in Regexps'Range loop
          Regexps (I) :=
@@ -332,12 +288,38 @@ package body Strings is
              (Paths.Glob_To_Regexp (To_Lower (+(Patterns_List.Element (I)))));
       end loop;
 
-      Strings_List.Iterate (Process_String'Access);
+      --  Try matching each string in Strings_List against each pattern.
+      --  If there is a match, add the string to Matching_Strings.
+      --  Also mark as covered every pattern that matched.
+
+      for Name of Strings_List loop
+         declare
+            Str       : constant Unbounded_String := +To_Lower (+Name);
+            Str_Added : Boolean := False;
+         begin
+            for I in Regexps'Range loop
+               if GNAT.Regexp.Match (+Str, Regexps (I)) then
+                  if not Str_Added then
+                     Matching_Strings.Append (Str);
+                     Str_Added := True;
+                  end if;
+
+                  --  A string matching this pattern was found. The pattern
+                  --  is covered. Remove it from Patterns_Not_Covered.
+
+                  Patterns_Not_Covered.Exclude (Patterns_List.Element (I));
+               end if;
+
+               --  Continue the search in case other patterns match Str so that
+               --  we can mark them as covered as well.
+
+            end loop;
+         end;
+      end loop;
 
       --  Return the matched strings and the patterns not covered
 
       Strings_List := Matching_Strings;
-
    end Match_Pattern_List;
 
    -----------
