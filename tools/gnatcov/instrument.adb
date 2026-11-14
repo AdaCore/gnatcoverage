@@ -538,7 +538,7 @@ package body Instrument is
          begin
             Result.Append
               (Create
-                 ("--special-output-dir="
+                 ("--special-output-dirs="
                   & (+Source_File)
                   & Paths.Path_Separator
                   & (+Output_Dir)));
