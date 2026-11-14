@@ -85,7 +85,12 @@ package Instrument.Actions.Instrument_Source.Process is
    is (Self.Instrument_Object.UID);
 
 private
+
+   --  Run instrument-source in the caller's working directory. Running it
+   --  in the project object directory would change how it resolves relative
+   --  paths passed on the command line, such as --external-annotations.
+
    overriding
    function Working_Directory (Self : Object) return GPR2.Path_Name.Object
-   is (Self.View.Object_Directory);
+   is (GPR2.Path_Name.Create_Directory ("."));
 end Instrument.Actions.Instrument_Source.Process;
