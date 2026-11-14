@@ -452,6 +452,7 @@ package body Instrument is
                Compiler_Opts.Append (Desc.Compiler_Options (Lang));
             end if;
          end;
+         Compiler_Opts.Append (Desc.Search_Paths (Lang));
          if not Compiler_Opts.Is_Empty then
             case C_Family_Language (Lang) is
                when CPP_Language =>
@@ -471,7 +472,19 @@ package body Instrument is
                else
                   Append (Compiler_Opts_Str, ",");
                end if;
-               Append (Compiler_Opts_Str, Compiler_Opt);
+
+               --  The child splits commas and unescapes backslashes
+
+               declare
+                  Opt : constant String := +Compiler_Opt;
+               begin
+                  for C of Opt loop
+                     if C in '\' | ',' then
+                        Append (Compiler_Opts_Str, '\');
+                     end if;
+                     Append (Compiler_Opts_Str, C);
+                  end loop;
+               end;
             end loop;
 
             --  Avoid adding an empty argument
