@@ -3,8 +3,7 @@ Check reuse of shared Ada instrumentation across configuration pragma changes.
 Cover local and global pragma contents and their assignment to source files.
 """
 
-from e3.testsuite.driver.diff import Substitute
-
+from SCOV.instr import check_instrumented_sources
 from SCOV.minicheck import (
     build_and_run,
     check_xcov_reports,
@@ -12,14 +11,13 @@ from SCOV.minicheck import (
     xcov_instrument,
 )
 from SUITE.context import thistest
-from SUITE.control import env
 from SUITE.cutils import Wdir, text_to_file
 from SUITE.gprutils import GPRswitches
 from SUITE.tutils import gprfor
 
 
 tmp = Wdir()
-env.add_search_path("ADA_DEBUG_FILE", "../../.gnatdebug")
+all_sources = ["pkg.adb", "test2.adb"]
 
 
 def shared_project(compiler_extra: str = "") -> str:
@@ -29,25 +27,6 @@ def shared_project(compiler_extra: str = "") -> str:
         srcdirs=["../shared"],
         objdir="obj_shared",
         compiler_extra=compiler_extra,
-    )
-
-
-def check_instrumented(label: str, baseline: str) -> None:
-    # Scheduler iteration counts differ between execution modes.
-    thistest.fail_if_diff(
-        baseline_file=f"../{baseline}.expected",
-        actual_file="instrument.log",
-        failure_message=label,
-        output_refiners=thistest.report_output_refiners()
-        + [
-            Substitute(
-                "[GPR.ACTIONS_SCHEDULER] Starting the graph iterator\n"
-            ),
-            Substitute(
-                "[GPR.ACTIONS_SCHEDULER] End of iteration: "
-                "status /= pending and no more nodes available\n"
-            ),
-        ],
     )
 
 
@@ -81,15 +60,15 @@ for parallel in (False, True):
             gpr_obj_dir=f"obj_test{i}",
             extra_coverage_args=[],
             extra_instr_args=extra_args,
+            quiet=False,
         )
-        check_instrumented(
-            f"{parallel=}, test{i}",
-            "instrument-all" if i == 1 else "reuse-shared",
+        check_instrumented_sources(
+            "instrument.log",
+            ["pkg.adb", "test1.adb"] if i == 1 else ["test2.adb"],
         )
         traces.append(coverage_args[-1])
 
     # Sanity check that both runs produce usable traces for the shared unit.
-    # The instrument.log comparisons above check incrementality.
     thistest.log("Check coverage of the shared unit")
     xcov(
         [
@@ -130,11 +109,11 @@ for parallel in (False, True):
             projects[-1],
             covlevel="stmt",
             extra_args=extra_args,
+            quiet=False,
         )
-        changed = policy != previous_policy
-        check_instrumented(
-            f"{parallel=}, local pragmas {policy=}",
-            "reuse-main" if changed else "reuse-all",
+        check_instrumented_sources(
+            "instrument.log",
+            ["pkg.adb"] if policy != previous_policy else [],
         )
         previous_policy = policy
 
@@ -162,19 +141,19 @@ for parallel in (False, True):
             projects[-1],
             covlevel="stmt",
             extra_args=extra_args,
+            quiet=False,
         )
-        check_instrumented(
-            f"{parallel=}, global pragmas {policy=}",
-            "instrument-all" if policy != previous_policy else "reuse-all",
+        check_instrumented_sources(
+            "instrument.log", all_sources if policy != previous_policy else []
         )
         previous_policy = policy
 
     # Swap the global and local pragma files. Both files remain inputs, but
     # changing which one applies globally must invalidate instrumentation.
     text_to_file("pragma Assertion_Policy (Check);\n", filename="config.adc")
-    for global_file, local_file, baseline in (
-        ("global.adc", "config.adc", "reuse-main"),
-        ("config.adc", "global.adc", "instrument-all"),
+    for global_file, local_file, expected_sources in (
+        ("global.adc", "config.adc", ["pkg.adb"]),
+        ("config.adc", "global.adc", all_sources),
     ):
         thistest.log(f"Pragma files: {global_file=}, {local_file=}")
         shared_project(f'for Local_Configuration_Pragmas use "{local_file}";')
@@ -182,10 +161,9 @@ for parallel in (False, True):
             projects[-1],
             covlevel="stmt",
             extra_args=extra_args + [f"-XGLOBAL_CONFIG={global_file}"],
+            quiet=False,
         )
-        check_instrumented(
-            f"{parallel=}, {global_file=}, {local_file=}", baseline
-        )
+        check_instrumented_sources("instrument.log", expected_sources)
 
 
 thistest.result()
