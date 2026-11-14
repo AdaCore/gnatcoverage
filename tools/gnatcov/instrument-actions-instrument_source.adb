@@ -210,26 +210,26 @@ package body Instrument.Actions.Instrument_Source is
       Check_Checksums : Boolean)
    is
       use GPR2.Build.Signature;
-      Deps : constant GPR2.Containers.Filename_Set :=
+      Deps    : constant GPR2.Containers.Filename_Set :=
         Object'Class (Self).Dependencies;
+      Ignored : Boolean
+      with Unreferenced;
    begin
       if Deps.Is_Empty then
 
          --  Dependency file parsing went wrong, at least put the direct
          --  source as an input.
 
-         if not Signature.Add_Input
-                  (GPR2.Build.Artifacts.Files.Create
-                     (Self.LU_Info.Main_Part_Src.Path_Name))
-         then
-            Signature.Clear;
-            return;
-         end if;
+         Ignored :=
+           Signature.Add_Input
+             (GPR2.Build.Artifacts.Files.Create
+                (Self.LU_Info.Main_Part_Src.Path_Name),
+              Checksum_Check => False);
 
-         --  This actions should be done no matter what since the
-         --  dependencies states are unknown.
+         --  This action should run every time since the dependencies are
+         --  unknown.
 
-         Signature.Clear;
+         Signature.Invalidate;
          return;
       end if;
 
