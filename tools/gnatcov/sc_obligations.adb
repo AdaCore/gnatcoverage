@@ -8941,22 +8941,33 @@ package body SC_Obligations is
          return Pragma_Unknown;
       end if;
 
-      --  Retrieve the pragma name as a string
+      --  Retrieve the pragma name as a lower cased string
 
       Get_Name_String (Pragma_Name);
-      Name_Buffer (1 .. Name_Len) := To_Lower (Name_Buffer (1 .. Name_Len));
-
-      --  Try to get the Pragma_Id value corresponding to that name. If there
-      --  is no such value, return Unknown_Pragma.
-
       declare
          Enum_Name : constant String :=
-           "Pragma_" & Name_Buffer (1 .. Name_Len);
+           To_Lower ("Pragma_" & Name_Buffer (1 .. Name_Len));
       begin
-         return Pragma_Id'Value (Enum_Name);
-      exception
-         when Constraint_Error =>
-            return Pragma_Unknown;
+         --  Try to get the Pragma_Id value corresponding to that name. If
+         --  there is no such value, return Unknown_Pragma.
+         --
+         --  Some aspect names have no corresponding pragma: return a pragma
+         --  that is equivalent for coverage purposes.
+
+         if Enum_Name
+            in "pragma_dynamic_predicate"
+             | "pragma_ghost_predicate"
+             | "pragma_static_predicate"
+         then
+            return Pragma_Predicate;
+         end if;
+
+         begin
+            return Pragma_Id'Value (Enum_Name);
+         exception
+            when Constraint_Error =>
+               return Pragma_Unknown;
+         end;
       end;
    end Case_Insensitive_Get_Pragma_Id;
 
@@ -9037,11 +9048,18 @@ package body SC_Obligations is
               | Pragma_Assert_And_Cut
               | Pragma_Assume
               | Pragma_Check
+              | Pragma_Default_Initial_Condition
+              --  No Pragma_Dynamic_Predicate (see
+              --  Case_Insensitive_Get_Pragma_Id).
+              --  No Pragma_Ghost_Predicate (see
+              --  Case_Insensitive_Get_Pragma_Id).
               | Pragma_Invariant
               | Pragma_Loop_Invariant
               | Pragma_Predicate
               | Pragma_Program_Exit
               | Pragma_Refined_Post
+              --  No Pragma_Static_Predicate (see
+              --  Case_Insensitive_Get_Pragma_Id).
               | Pragma_Type_Invariant
               | Pragma_Type_Invariant_Class                         =>
              Other_Decision_Kind,

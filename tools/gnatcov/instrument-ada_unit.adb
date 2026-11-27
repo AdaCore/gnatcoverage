@@ -398,6 +398,8 @@ package body Instrument.Ada_Unit is
        Contract_Name
        in Contract_Cases
         | Default_Initial_Condition
+        | Dynamic_Predicate
+        | Ghost_Predicate
         | Invariant
         | Post
         | Post_Class
@@ -405,10 +407,21 @@ package body Instrument.Ada_Unit is
         | Pre
         | Pre_Class
         | Precondition
+        | Predicate
         | Static_Predicate
         | Type_Invariant
         | Type_Invariant_Class;
    --  Name of a contract pragma/aspect
+
+   subtype Dynamic_Contract_Name is Contract_Name
+   with Static_Predicate => Dynamic_Contract_Name not in Static_Predicate;
+   --  Name of a contract pragma/aspect that is evaluated at run time: we
+   --  cannot instrument the ones evaluated statically.
+
+   subtype Ghost_Contract_Name is Contract_Name
+   with Static_Predicate => Ghost_Contract_Name in Ghost_Predicate;
+   --  Name of a contract pragma/aspect to be instrumented only when ghost code
+   --  is.
 
    Symbols : constant Symbol_Table := Create_Symbol_Table;
    --  Holder for name singletons
@@ -8153,13 +8166,15 @@ package body Instrument.Ada_Unit is
    procedure Process_Contracts
      (UIC : in out Ada_Unit_Inst_Context; D : Basic_Decl'Class) is
    begin
-      for N in Contract_Name loop
+      for N in Dynamic_Contract_Name loop
          declare
             Contract : constant Expr :=
               P_Get_Aspect_Spec_Expr
                 (D, To_Unbounded_Text (Get (Precomputed_Symbols (N)).all));
          begin
-            if not Contract.Is_Null then
+            if (N not in Ghost_Contract_Name or else Instrument_Ghost)
+              and then not Contract.Is_Null
+            then
                Process_Contract_Expr (UIC, Contract, N, Is_Pragma => False);
             end if;
          end;
