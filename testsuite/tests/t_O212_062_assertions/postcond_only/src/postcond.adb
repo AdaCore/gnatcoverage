@@ -40,6 +40,21 @@ is
        end Primitive;
     end Pkg;
 
+    package Pkg2 is
+       function C (I : Integer) return Integer
+       with Post => C'Result in -1 .. 1;                          -- # c_post
+    end Pkg2;
+
+    package body Pkg2 is
+       function C (I : Integer) return Integer
+       with Refined_Post =>
+         C'Result = -1 or else C'Result = 0 or else C'Result = 1  -- # c_rpost
+       is
+       begin
+          return (if I < 0 then -1 elsif I = 0 then 0 else 1);    -- # c_ret
+       end C;
+    end Pkg2;
+
     F     : Boolean := False;                             -- # stmt
     Dummy : Integer := 0;                                 -- # stmt
     Res   : Integer := 0;                                 -- # stmt
@@ -55,6 +70,11 @@ begin
     exception
         when Ada.Assertions.Assertion_Error => null;      -- # stmt
     end;
+
+    --  Likewise for C
+
+    Res := Pkg2.C (-1);
+    Res := Pkg2.C (0);
 
     begin
         Res := Rec.Primitive;

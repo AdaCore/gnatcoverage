@@ -9042,7 +9042,8 @@ package body SC_Obligations is
            when Pragma_Contract_Cases
               | Pragma_Post
               | Pragma_Post_Class
-              | Pragma_Postcondition                                =>
+              | Pragma_Postcondition
+              | Pragma_Refined_Post                                 =>
              Postcondition,
            when Pragma_Assert
               | Pragma_Assert_And_Cut
@@ -9057,7 +9058,6 @@ package body SC_Obligations is
               | Pragma_Loop_Invariant
               | Pragma_Predicate
               | Pragma_Program_Exit
-              | Pragma_Refined_Post
               --  No Pragma_Static_Predicate (see
               --  Case_Insensitive_Get_Pragma_Id).
               | Pragma_Type_Invariant

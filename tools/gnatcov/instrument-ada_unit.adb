@@ -359,6 +359,7 @@ package body Instrument.Ada_Unit is
       Pre_Class,
       Precondition,
       Predicate,
+      Refined_Post,
       Static_Predicate,
       Type_Invariant,
       Type_Invariant_Class,
@@ -408,6 +409,7 @@ package body Instrument.Ada_Unit is
         | Pre_Class
         | Precondition
         | Predicate
+        | Refined_Post
         | Static_Predicate
         | Type_Invariant
         | Type_Invariant_Class;
@@ -451,6 +453,7 @@ package body Instrument.Ada_Unit is
       Pre_Class                 => Precompute_Symbol ("Pre'Class"),
       Precondition              => Precompute_Symbol (Precondition),
       Predicate                 => Precompute_Symbol (Predicate),
+      Refined_Post              => Precompute_Symbol (Refined_Post),
       Static_Predicate          => Precompute_Symbol (Static_Predicate),
       Type_Invariant            => Precompute_Symbol (Type_Invariant),
       Type_Invariant_Class      => Precompute_Symbol ("Type_Invariant'Class"),
@@ -487,6 +490,7 @@ package body Instrument.Ada_Unit is
          when others              =>
            raise Constraint_Error
              with "unexpected Name_Id: " & Name_Id'Image (N));
+
    function "+" (Id : All_Symbols) return Name_Id
    is (Name_Find (Id'Image));
 
