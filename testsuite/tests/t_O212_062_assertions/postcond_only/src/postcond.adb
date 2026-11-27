@@ -25,9 +25,25 @@ is
         return I;                                         -- # b_ret
     end B;
 
-    F : Boolean := False;                                 -- # stmt
+    package Pkg is
+       type Rec_Root is tagged record I : Integer; end record; -- # stmt
+
+       function Primitive (Self : Rec_Root) return Integer
+       with Pre'Class  => Self.I /= 0,                    -- # pre_asp
+            Post'Class => Primitive'Result /= 0;          -- # post_asp
+    end Pkg;
+
+    package body Pkg is
+       function Primitive (Self : Rec_Root) return Integer is
+       begin
+           return Self.I;                                 -- # ko
+       end Primitive;
+    end Pkg;
+
+    F     : Boolean := False;                             -- # stmt
     Dummy : Integer := 0;                                 -- # stmt
-    Res : Integer := 0;                                   -- # stmt
+    Res   : Integer := 0;                                 -- # stmt
+    Rec   : Pkg.Rec_Root := (I => 0);                     -- # stmt
 begin
     --  Evaluate B's postcondition to True through its first condition, so
     --  that the second one is left uncovered for ATCC.
@@ -36,6 +52,12 @@ begin
 
     begin
         Dummy := B (0);                                   -- # stmt
+    exception
+        when Ada.Assertions.Assertion_Error => null;      -- # stmt
+    end;
+
+    begin
+        Res := Rec.Primitive;
     exception
         when Ada.Assertions.Assertion_Error => null;      -- # stmt
     end;
