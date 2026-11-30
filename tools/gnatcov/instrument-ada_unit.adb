@@ -8819,7 +8819,17 @@ package body Instrument.Ada_Unit is
 
    function Bool_Expr_Eval (E : Expr) return String is
    begin
-      return To_String (Libadalang.Expr_Eval.Expr_Eval (E).Enum_Result.Text);
+      declare
+         use Libadalang.Expr_Eval;
+         Result : constant Eval_Result := Expr_Eval (E);
+      begin
+         if Result.Kind = Enum_Lit then
+            return To_String (Result.Enum_Result.Text);
+         else
+            Report (E, "boolean expected, got " & Image (Result), Warning);
+            return "";
+         end if;
+      end;
    exception
       when Exc : Property_Error =>
          Report
