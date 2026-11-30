@@ -7395,7 +7395,7 @@ package body Instrument.Ada_Unit is
                      Handle (Alt),
                      Member_Refs.Case_Expr_Alternative_F_Expr);
                   Process_Expression
-                    (UIC, Alt.As_Case_Expr_Alternative.F_Expr, T);
+                    (UIC, Alt.As_Case_Expr_Alternative.F_Expr, 'X');
                end loop;
                return Over; -- Do not use `Traverse` to recurse into case-exprs
             end;
