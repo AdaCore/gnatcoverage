@@ -10,7 +10,8 @@ procedure Test_True
 is
    use Pkg;
 
-   Dummy : Rec := Make_Rec (True);
+   Dummy_1 : Rec1 := Make_Rec (True);
+   Dummy_2 : Rec2 := Make_Rec (True);
 begin
    null;
 end Test_True;

@@ -349,14 +349,18 @@ package body Instrument.Ada_Unit is
       Contract_Cases,
       Default_Initial_Condition,
       Dynamic_Predicate,
+      Initial_Condition,
       Invariant,
       Ghost_Predicate,
       Loop_Invariant,
       Post,
+      Post_Class,
       Postcondition,
       Pre,
+      Pre_Class,
       Precondition,
       Predicate,
+      Refined_Post,
       Static_Predicate,
       Type_Invariant,
       Type_Invariant_Class,
@@ -390,6 +394,39 @@ package body Instrument.Ada_Unit is
       Dump_Buffers,
       Reset_Buffers);
 
+   subtype Contract_Name is All_Symbols
+   with
+     Static_Predicate =>
+       Contract_Name
+       in Contract_Cases
+        | Default_Initial_Condition
+        | Dynamic_Predicate
+        | Ghost_Predicate
+        | Initial_Condition
+        | Invariant
+        | Post
+        | Post_Class
+        | Postcondition
+        | Pre
+        | Pre_Class
+        | Precondition
+        | Predicate
+        | Refined_Post
+        | Static_Predicate
+        | Type_Invariant
+        | Type_Invariant_Class;
+   --  Name of a contract pragma/aspect
+
+   subtype Dynamic_Contract_Name is Contract_Name
+   with Static_Predicate => Dynamic_Contract_Name not in Static_Predicate;
+   --  Name of a contract pragma/aspect that is evaluated at run time: we
+   --  cannot instrument the ones evaluated statically.
+
+   subtype Ghost_Contract_Name is Contract_Name
+   with Static_Predicate => Ghost_Contract_Name in Ghost_Predicate;
+   --  Name of a contract pragma/aspect to be instrumented only when ghost code
+   --  is.
+
    Symbols : constant Symbol_Table := Create_Symbol_Table;
    --  Holder for name singletons
 
@@ -409,13 +446,17 @@ package body Instrument.Ada_Unit is
         Precompute_Symbol (Default_Initial_Condition),
       Dynamic_Predicate         => Precompute_Symbol (Dynamic_Predicate),
       Ghost_Predicate           => Precompute_Symbol (Ghost_Predicate),
+      Initial_Condition         => Precompute_Symbol (Initial_Condition),
       Invariant                 => Precompute_Symbol (Invariant),
       Loop_Invariant            => Precompute_Symbol (Loop_Invariant),
       Post                      => Precompute_Symbol (Post),
+      Post_Class                => Precompute_Symbol ("Post'Class"),
       Postcondition             => Precompute_Symbol (Postcondition),
       Pre                       => Precompute_Symbol (Pre),
+      Pre_Class                 => Precompute_Symbol ("Pre'Class"),
       Precondition              => Precompute_Symbol (Precondition),
       Predicate                 => Precompute_Symbol (Predicate),
+      Refined_Post              => Precompute_Symbol (Refined_Post),
       Static_Predicate          => Precompute_Symbol (Static_Predicate),
       Type_Invariant            => Precompute_Symbol (Type_Invariant),
       Type_Invariant_Class      => Precompute_Symbol ("Type_Invariant'Class"),
@@ -452,6 +493,7 @@ package body Instrument.Ada_Unit is
          when others              =>
            raise Constraint_Error
              with "unexpected Name_Id: " & Name_Id'Image (N));
+
    function "+" (Id : All_Symbols) return Name_Id
    is (Name_Find (Id'Image));
 
@@ -525,6 +567,15 @@ package body Instrument.Ada_Unit is
    function Aspect_Assoc_Name (A : Aspect_Assoc) return Name_Id;
    --  Return a symbol from Symbols corresponding to the name of the given
    --  A aspect association.
+
+   function Is_Contract (A : Aspect_Assoc) return Boolean
+   is (declare
+         A_Name : constant Symbol_Type := Aspect_Assoc_Name (A);
+       begin
+         (for some N in All_Symbols =>
+            N in Contract_Name and then A_Name = As_Symbol (N)));
+   --  Return whether the aspect association name in A corresponds to a
+   --  contract.
 
    function Safe_Is_Ghost (N : Basic_Decl'Class) return Boolean;
    function Safe_Is_Ghost (N : LAL.Stmt'Class) return Boolean;
@@ -4050,17 +4101,10 @@ package body Instrument.Ada_Unit is
    --  Is_Pragma determines whether this contract is specified through a pragma
    --  (False) or an aspect (True).
 
-   procedure Process_Contract
-     (UIC  : in out Ada_Unit_Inst_Context;
-      D    : Basic_Decl'Class;
-      Name : All_Symbols);
-   --  If declaration D has an aspect Name, register its decision as a
-   --  contract.
-
    procedure Process_Contracts
      (UIC : in out Ada_Unit_Inst_Context; D : Basic_Decl'Class);
-   --  Process_Contract wrapper to instrument decisions for all known contracts
-   --  aspects.
+   --  Instrument as decisions all expressions that appear in contract aspects
+   --  in D.
 
    function Is_Call_Leaf (Node : Ada_Node'Class) return Boolean;
    --  Return True if Node is the leaf of a call expression, that is there are
@@ -6230,27 +6274,15 @@ package body Instrument.Ada_Unit is
             when Ada_Base_Subtype_Decl
                | Ada_Incomplete_Type_Decl
                | Ada_Type_Decl                                     =>
+
                --  Instrument the type declaration itself as a statement
 
-               declare
-                  Typ : Character;
-               begin
-                  if N.Kind = Ada_Subtype_Decl then
-                     Typ := 's';
-                  else
-                     Typ := 't';
-                     Process_Contract (UIC, N.As_Basic_Decl, Type_Invariant);
-                     Process_Contract
-                       (UIC, N.As_Basic_Decl, Type_Invariant_Class);
-                  end if;
-                  Process_Contract
-                    (UIC, N.As_Basic_Decl, Default_Initial_Condition);
-
-                  Instrument_Statement (N, Typ);
-               end;
+               Instrument_Statement
+                 (N, (if N.Kind = Ada_Subtype_Decl then 's' else 't'));
 
                --  Process any embedded decisions
 
+               Process_Contracts (UIC, N.As_Basic_Decl);
                if N.Kind /= Ada_Concrete_Type_Decl then
                   Process_Expression (UIC, N, 'X', Preelab => Preelab);
                   return;
@@ -6280,11 +6312,6 @@ package body Instrument.Ada_Unit is
                      Process_Expression
                        (UIC, TD.F_Type_Def, 'X', Preelab => Preelab);
                   end if;
-
-                  --  Access to subprogram types can have pre/post conditions:
-                  --  instrument them if needed.
-
-                  Process_Contracts (UIC, TD);
                end;
 
             when Ada_Named_Stmt                                    =>
@@ -6761,6 +6788,7 @@ package body Instrument.Ada_Unit is
          Enter_Scope (UIC => UIC, N => N, Decl => N);
       end if;
       UIC.MCDC_State_Inserter := Local_Inserter'Unchecked_Access;
+      Process_Contracts (UIC, N);
 
       Start_Statement_Block (UIC);
       Traverse_Declarations_Or_Statements
@@ -7906,29 +7934,13 @@ package body Instrument.Ada_Unit is
                   end;
                   return Over;
 
-               --  Aspects for which we don't want to instrument the decision
+               --  Do not instrument the decision for contract aspects now: it
+               --  is done as part of the instrumentation of the owning
+               --  declaration.
 
                when Ada_Aspect_Assoc    =>
-                  declare
-                     AN : constant Aspect_Assoc := N.As_Aspect_Assoc;
-                  begin
-                     if Aspect_Assoc_Name (AN)
-                        in As_Symbol (Contract_Cases)
-                         | As_Symbol (Dynamic_Predicate)
-                         | As_Symbol (Invariant)
-                         | As_Symbol (Ghost_Predicate)
-                         | As_Symbol (Post)
-                         | As_Symbol (Postcondition)
-                         | As_Symbol (Pre)
-                         | As_Symbol (Precondition)
-                         | As_Symbol (Predicate)
-                         | As_Symbol (Static_Predicate)
-                         | As_Symbol (Type_Invariant)
-                     then
-                        return Over;
-                     end if;
-                     return Into;
-                  end;
+                  return
+                    (if Is_Contract (N.As_Aspect_Assoc) then Over else Into);
 
                --  Declare expressions: do not process the nested decisions
                --  in the declarations, as those will be processed when
@@ -8155,24 +8167,6 @@ package body Instrument.Ada_Unit is
       end if;
    end Process_Contract_Expr;
 
-   ----------------------
-   -- Process_Contract --
-   ----------------------
-
-   procedure Process_Contract
-     (UIC  : in out Ada_Unit_Inst_Context;
-      D    : Basic_Decl'Class;
-      Name : All_Symbols)
-   is
-      Contract : constant Expr :=
-        P_Get_Aspect_Spec_Expr
-          (D, To_Unbounded_Text (Get (Precomputed_Symbols (Name)).all));
-   begin
-      if not Contract.Is_Null then
-         Process_Contract_Expr (UIC, Contract, Name, Is_Pragma => False);
-      end if;
-   end Process_Contract;
-
    -----------------------
    -- Process_Contracts --
    -----------------------
@@ -8180,9 +8174,19 @@ package body Instrument.Ada_Unit is
    procedure Process_Contracts
      (UIC : in out Ada_Unit_Inst_Context; D : Basic_Decl'Class) is
    begin
-      Process_Contract (UIC, D, Contract_Cases);
-      Process_Contract (UIC, D, Pre);
-      Process_Contract (UIC, D, Post);
+      for N in Dynamic_Contract_Name loop
+         declare
+            Contract : constant Expr :=
+              P_Get_Aspect_Spec_Expr
+                (D, To_Unbounded_Text (Get (Precomputed_Symbols (N)).all));
+         begin
+            if (N not in Ghost_Contract_Name or else Instrument_Ghost)
+              and then not Contract.Is_Null
+            then
+               Process_Contract_Expr (UIC, Contract, N, Is_Pragma => False);
+            end if;
+         end;
+      end loop;
    end Process_Contracts;
 
    ------------------
