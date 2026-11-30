@@ -1895,7 +1895,16 @@ package body Instrument.Ada_Unit is
       then
          return RH_N;
       else
-         if To_Type /= To_Type.P_Bool_Type.As_Base_Type_Decl then
+         if To_Type.Unit = To_Type.P_Standard_Unit then
+
+            --  The Standard package may be hidden (and the actual destination
+            --  type might very well be). To avoid issues, we have an
+            --  accessible package that renames Standard in GNATcov_RTS.
+
+            To_Type_Identifier :=
+              Make_Std_Ref (IC, To_Type.P_Defining_Name.Text);
+
+         else
             Ensure_With
               (IC,
                To_Type.P_Top_Level_Decl (To_Type.Unit)
@@ -1904,12 +1913,6 @@ package body Instrument.Ada_Unit is
               Make_Identifier
                 (IC.Rewriting_Context,
                  To_Type.P_Canonical_Fully_Qualified_Name);
-         else
-            --  The Standard package may be hidden (and the Boolean type might
-            --  very well be). To avoid issues, we have an accessible package
-            --  that renames Standard in GNATcov_RTS.
-
-            To_Type_Identifier := Make_Std_Ref (IC, "Boolean");
          end if;
 
          return
