@@ -349,6 +349,7 @@ package body Instrument.Ada_Unit is
       Contract_Cases,
       Default_Initial_Condition,
       Dynamic_Predicate,
+      Initial_Condition,
       Invariant,
       Ghost_Predicate,
       Loop_Invariant,
@@ -401,6 +402,7 @@ package body Instrument.Ada_Unit is
         | Default_Initial_Condition
         | Dynamic_Predicate
         | Ghost_Predicate
+        | Initial_Condition
         | Invariant
         | Post
         | Post_Class
@@ -444,6 +446,7 @@ package body Instrument.Ada_Unit is
         Precompute_Symbol (Default_Initial_Condition),
       Dynamic_Predicate         => Precompute_Symbol (Dynamic_Predicate),
       Ghost_Predicate           => Precompute_Symbol (Ghost_Predicate),
+      Initial_Condition         => Precompute_Symbol (Initial_Condition),
       Invariant                 => Precompute_Symbol (Invariant),
       Loop_Invariant            => Precompute_Symbol (Loop_Invariant),
       Post                      => Precompute_Symbol (Post),
@@ -6785,6 +6788,7 @@ package body Instrument.Ada_Unit is
          Enter_Scope (UIC => UIC, N => N, Decl => N);
       end if;
       UIC.MCDC_State_Inserter := Local_Inserter'Unchecked_Access;
+      Process_Contracts (UIC, N);
 
       Start_Statement_Block (UIC);
       Traverse_Declarations_Or_Statements

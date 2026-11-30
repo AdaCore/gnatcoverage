@@ -9054,6 +9054,7 @@ package body SC_Obligations is
               --  Case_Insensitive_Get_Pragma_Id).
               --  No Pragma_Ghost_Predicate (see
               --  Case_Insensitive_Get_Pragma_Id).
+              | Pragma_Initial_Condition
               | Pragma_Invariant
               | Pragma_Loop_Invariant
               | Pragma_Predicate
