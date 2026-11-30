@@ -1886,7 +1886,7 @@ package body Instrument.Ada_Unit is
       From_Type, To_Type : Base_Type_Decl;
       RH_N               : Node_Rewriting_Handle) return Node_Rewriting_Handle
    is
-      To_Type_Indentifier : Node_Rewriting_Handle;
+      To_Type_Identifier : Node_Rewriting_Handle;
    begin
       --  Guard against failure to type some expression, and return node
       --  unchanged if no conversion is required.
@@ -1900,7 +1900,7 @@ package body Instrument.Ada_Unit is
               (IC,
                To_Type.P_Top_Level_Decl (To_Type.Unit)
                  .P_Canonical_Fully_Qualified_Name);
-            To_Type_Indentifier :=
+            To_Type_Identifier :=
               Make_Identifier
                 (IC.Rewriting_Context,
                  To_Type.P_Canonical_Fully_Qualified_Name);
@@ -1909,13 +1909,13 @@ package body Instrument.Ada_Unit is
             --  very well be). To avoid issues, we have an accessible package
             --  that renames Standard in GNATcov_RTS.
 
-            To_Type_Indentifier := Make_Std_Ref (IC, "Boolean");
+            To_Type_Identifier := Make_Std_Ref (IC, "Boolean");
          end if;
 
          return
            Create_Call_Expr
              (IC.Rewriting_Context,
-              F_Name   => To_Type_Indentifier,
+              F_Name   => To_Type_Identifier,
               F_Suffix => RH_N);
       end if;
    end Convert_To;
