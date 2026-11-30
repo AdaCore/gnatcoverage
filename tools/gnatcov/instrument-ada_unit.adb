@@ -1886,7 +1886,7 @@ package body Instrument.Ada_Unit is
       From_Type, To_Type : Base_Type_Decl;
       RH_N               : Node_Rewriting_Handle) return Node_Rewriting_Handle
    is
-      To_Type_Indentifier : Node_Rewriting_Handle;
+      To_Type_Identifier : Node_Rewriting_Handle;
    begin
       --  Guard against failure to type some expression, and return node
       --  unchanged if no conversion is required.
@@ -1895,27 +1895,30 @@ package body Instrument.Ada_Unit is
       then
          return RH_N;
       else
-         if To_Type /= To_Type.P_Bool_Type.As_Base_Type_Decl then
+         if To_Type.Unit = To_Type.P_Standard_Unit then
+
+            --  The Standard package may be hidden (and the actual destination
+            --  type might very well be). To avoid issues, we have an
+            --  accessible package that renames Standard in GNATcov_RTS.
+
+            To_Type_Identifier :=
+              Make_Std_Ref (IC, To_Type.P_Defining_Name.Text);
+
+         else
             Ensure_With
               (IC,
                To_Type.P_Top_Level_Decl (To_Type.Unit)
                  .P_Canonical_Fully_Qualified_Name);
-            To_Type_Indentifier :=
+            To_Type_Identifier :=
               Make_Identifier
                 (IC.Rewriting_Context,
                  To_Type.P_Canonical_Fully_Qualified_Name);
-         else
-            --  The Standard package may be hidden (and the Boolean type might
-            --  very well be). To avoid issues, we have an accessible package
-            --  that renames Standard in GNATcov_RTS.
-
-            To_Type_Indentifier := Make_Std_Ref (IC, "Boolean");
          end if;
 
          return
            Create_Call_Expr
              (IC.Rewriting_Context,
-              F_Name   => To_Type_Indentifier,
+              F_Name   => To_Type_Identifier,
               F_Suffix => RH_N);
       end if;
    end Convert_To;
@@ -7392,7 +7395,7 @@ package body Instrument.Ada_Unit is
                      Handle (Alt),
                      Member_Refs.Case_Expr_Alternative_F_Expr);
                   Process_Expression
-                    (UIC, Alt.As_Case_Expr_Alternative.F_Expr, T);
+                    (UIC, Alt.As_Case_Expr_Alternative.F_Expr, 'X');
                end loop;
                return Over; -- Do not use `Traverse` to recurse into case-exprs
             end;
@@ -8819,7 +8822,17 @@ package body Instrument.Ada_Unit is
 
    function Bool_Expr_Eval (E : Expr) return String is
    begin
-      return To_String (Libadalang.Expr_Eval.Expr_Eval (E).Enum_Result.Text);
+      declare
+         use Libadalang.Expr_Eval;
+         Result : constant Eval_Result := Expr_Eval (E);
+      begin
+         if Result.Kind = Enum_Lit then
+            return To_String (Result.Enum_Result.Text);
+         else
+            Report (E, "boolean expected, got " & Image (Result), Warning);
+            return "";
+         end if;
+      end;
    exception
       when Exc : Property_Error =>
          Report
