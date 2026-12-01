@@ -725,9 +725,14 @@ Browsing and deleting annotations
    The annotations of a project, grouped by source file. The last entry is
    stale, and so has no line number to jump to.
 
-The :guilabel:`GNATcoverage Annotations` view lists every annotation of the
-project, grouped by file. Selecting an entry jumps to the annotated code, and
-the trash icon deletes it.
+Click the Ada logo in the Activity Bar to open the :guilabel:`Ada & SPARK`
+sidebar. Its :guilabel:`GNATcoverage Annotations` view lists every annotation of
+the project, grouped by file. Selecting an entry jumps to the annotated code,
+and the trash icon deletes it.
+
+The view appears only when the project has annotations, including stale ones.
+It stays hidden when there are none or when |gcv| is unavailable. Adding the
+first annotation makes the view available; deleting the last one hides it.
 
 Deletion belongs here rather than in the editor because it is keyed by an
 identifier absent from the source, and because stale annotations have no
