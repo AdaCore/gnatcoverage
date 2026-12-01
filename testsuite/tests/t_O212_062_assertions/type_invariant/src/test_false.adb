@@ -15,7 +15,17 @@ is
 begin
    begin
       declare
-         Dummy : constant Rec := Make_Rec (False);
+         Dummy : constant Rec1 := Make_Rec (False);
+      begin
+         null;
+      end;
+   exception
+      when Ada.Assertions.Assertion_Error => null;
+   end;
+
+   begin
+      declare
+         Dummy : constant Rec2 := Make_Rec (False);
       begin
          null;
       end;
