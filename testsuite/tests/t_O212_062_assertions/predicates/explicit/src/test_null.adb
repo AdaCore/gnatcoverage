@@ -1,3 +1,5 @@
+pragma Assertion_Policy (Check);
+
 with Pkg;
 
 procedure Test_Null is
