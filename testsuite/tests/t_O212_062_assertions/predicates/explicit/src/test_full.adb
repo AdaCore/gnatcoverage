@@ -1,3 +1,5 @@
+pragma Assertion_Policy (Check);
+
 with Pkg; use Pkg;
 
 procedure Test_Full is

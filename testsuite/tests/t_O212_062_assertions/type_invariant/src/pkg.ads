@@ -9,6 +9,8 @@ package Pkg is
    function Make_Rec (B : Boolean) return Rec1;
    function Make_Rec (B : Boolean) return Rec2;
 
+   procedure Dummy;
+
 private
 
    type Rec1 is record                                       -- # rec_def

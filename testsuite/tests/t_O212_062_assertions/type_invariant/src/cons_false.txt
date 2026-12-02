@@ -1,0 +1,15 @@
+drivers=false1|false2
+
+--  Assertion test for type invariant of a record.
+--
+--  Create a record with a field value that does not respect the type
+--  invariant. This raises an assertion error. Test that the coverage state of
+--  the type invariant is set to "not covered".
+
+--# pkg.ads
+-- /rec_decl/ l+ ## 0
+-- /rec_def/  l+ ## 0
+-- /rec_b/    l+ ## 0
+-- /rec_end/  l+ ## 0
+-- /type_inv/ l! ## aT-
+-- /return/   l+ ## 0
