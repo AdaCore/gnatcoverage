@@ -1,3 +1,6 @@
+pragma Assertion_Policy (Check);
+pragma Unsuppress (All_Checks);
+
 with Pkg;
 
 procedure Test_Null is
