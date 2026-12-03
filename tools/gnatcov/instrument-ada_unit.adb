@@ -8183,8 +8183,21 @@ package body Instrument.Ada_Unit is
               P_Get_Aspect_Spec_Expr
                 (D, To_Unbounded_Text (Get (Precomputed_Symbols (N)).all));
          begin
-            if (N not in Ghost_Contract_Name or else Instrument_Ghost)
-              and then not Contract.Is_Null
+            if not Contract.Is_Null
+
+              --  Do not instrument ghost contracts unless explicitly asked to
+              --  instrument ghost code.
+
+              and then (N not in Ghost_Contract_Name or else Instrument_Ghost)
+
+              --  Do not instrument Predicate aspects if they turn out to be
+              --  static predicates: this would make then dynamic, which could
+              --  introduce illegalities in generated code.
+
+              and then
+                not (N = Predicate
+                     and then D.Kind in Ada_Base_Type_Decl
+                     and then D.As_Base_Type_Decl.P_Is_Statically_Predicated)
             then
                Process_Contract_Expr (UIC, Contract, N, Is_Pragma => False);
             end if;
