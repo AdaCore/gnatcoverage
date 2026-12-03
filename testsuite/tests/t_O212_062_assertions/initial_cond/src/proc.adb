@@ -4,7 +4,7 @@ pragma Assertion_Policy (Check);
 procedure Proc (N : Natural; P : access procedure) is
 
    package Pkg
-      with Initial_Condition => Count = 1 -- # initial_cond
+      with Initial_Condition => Count = 0 -- # initial_cond
    is
       Count : Natural := 0;               -- # stmt
    end Pkg;

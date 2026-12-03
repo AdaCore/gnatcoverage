@@ -7,5 +7,5 @@ end Test_0;
 
 --# proc.adb
 --
---  /initial_cond/ l! ## a-
+--  /initial_cond/ l- ## a-
 --  /stmt/         l- ## s-
