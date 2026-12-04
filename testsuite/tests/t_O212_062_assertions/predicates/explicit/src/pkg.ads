@@ -1,5 +1,6 @@
 pragma Ada_2022;
 pragma Assertion_Policy (Check);
+pragma Unsuppress (All_Checks);
 
 package Pkg is
 

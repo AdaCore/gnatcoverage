@@ -1,4 +1,5 @@
 include:
+  - component: $CI_SERVER_FQDN/it/gitlab-templates/gitleaks@~latest
   - component: $CI_SERVER_FQDN/eng/gitlab-templates/check-issue@~latest
   - component: $CI_SERVER_FQDN/eng/gitlab-templates/pre-commit@~latest
     inputs:

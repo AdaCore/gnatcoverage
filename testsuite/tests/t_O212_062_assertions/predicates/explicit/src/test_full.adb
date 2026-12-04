@@ -1,4 +1,5 @@
 pragma Assertion_Policy (Check);
+pragma Unsuppress (All_Checks);
 
 with Pkg; use Pkg;
 
