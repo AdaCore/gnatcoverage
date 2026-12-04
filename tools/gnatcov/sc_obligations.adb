@@ -206,9 +206,9 @@ package body SC_Obligations is
 
    procedure Free (CU : in out CU_Info);
 
-   function Has_SCOs (CUI : CU_Info) return Boolean
-   is (CUI.SCOs.Length > 0
-       and then CUI.SCOs.First_Element.First <= CUI.SCOs.First_Element.Last);
+   function Has_SCOs (CU_I : CU_Info) return Boolean
+   is (CU_I.SCOs.Length > 0
+       and then CU_I.SCOs.First_Element.First <= CU_I.SCOs.First_Element.Last);
 
    function Are_Bit_Maps_In_Range
      (Bit_Maps : CU_Bit_Maps; CU : CU_Info) return Boolean;
@@ -6692,11 +6692,11 @@ package body SC_Obligations is
    begin
       for CU_Id in CU_Vector.First_Index .. CU_Vector.Last_Index loop
          declare
-            CUI    : CU_Info renames CU_Vector.Reference (CU_Id);
-            Origin : constant Valid_Source_File_Index := CUI.Origin;
+            CU_I   : CU_Info renames CU_Vector.Reference (CU_Id);
+            Origin : constant Valid_Source_File_Index := CU_I.Origin;
          begin
-            if not CUI.Has_Code
-              and then Has_SCOs (CUI)
+            if not CU_I.Has_Code
+              and then Has_SCOs (CU_I)
               and then not Reported_Origins.Contains (Origin)
             then
                Report
