@@ -17,7 +17,7 @@ project:
     'prj_TQL':                      'TQL-5',
     'tool_standard':                'DO-178C/ED-12C',
     'tool_supplement_standard':     'DO-330/ED-215',
-    'prj_release_plan_repository':  'git@ssh.gitlab.adacore-it.com:eng/it/anod.git',
+    'prj_release_plan_repository':  'git-adacore:eng/it/anod.git',
     'prj_release_process_database': 'TBD',
     'prj_new_features':             'TBD',
     'prj_known_problems':           'TBD',
