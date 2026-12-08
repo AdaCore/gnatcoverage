@@ -275,6 +275,13 @@ package Instrument is
       Compiler_Driver : Lang_Array (C_Family_Language);
       --  Compiler used to compile the sources
 
+      Clang_Target_Switches : C_Lang_Array_Vec;
+      --  Switches that make libclang parse sources with the data model of
+      --  the compiler. They are computed once per project, or once per
+      --  compiler in integrated instrumentation mode, so that parallel
+      --  instrumentation jobs do not each query the compiler and report an
+      --  unsupported target.
+
       Compiler_Options : C_Lang_Array_Vec;
       --  For languages resorting to the compiler to preprocess sources, list
       --  of compiler switches to pass to the preprocessor invocation.
