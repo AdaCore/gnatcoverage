@@ -5,9 +5,9 @@ interest, but contains the manual dump indications.
 
 from e3.fs import cp
 
+from SCOV.instr import check_instrumented_sources
 from SCOV.minicheck import xcov_instrument
 from SUITE.context import thistest
-from SUITE.control import env
 from SUITE.cutils import Wdir
 from SUITE.tutils import gprfor
 from SUITE.gprutils import GPRswitches
@@ -23,12 +23,16 @@ root_prj = gprfor(srcdirs=["."], mains=["main.adb"])
 
 # First instrumentation: only Pkg is a unit of interest, but main gets
 # processed for manual annotations replacement.
+thistest.log("Instrument Pkg before editing the main")
 xcov_instrument(
     gprsw=GPRswitches(root_project=root_prj),
     covlevel="stmt",
     dump_trigger="manual",
     extra_args=["--units=pkg"],
+    out="initial-instrument.out",
+    quiet=False,
 )
+check_instrumented_sources("initial-instrument.out", ["main.adb", "pkg.adb"])
 
 # Modify main.adb (which is not a unit of interest).
 with open("main.adb", "a") as f:
@@ -36,18 +40,16 @@ with open("main.adb", "a") as f:
 
 # Second instrumentation: main should be re-processed even though it is not a
 # unit of interest, because it holds the dump code.
-env.add_search_path("ADA_DEBUG_FILE", "../../.gnatdebug")
+thistest.log("Instrument Pkg after editing the main")
 xcov_instrument(
     gprsw=GPRswitches(root_project=root_prj),
     covlevel="stmt",
     dump_trigger="manual",
     extra_args=["--units=pkg"],
     out="instrument.out",
+    quiet=False,
 )
 
-thistest.fail_if_diff(
-    baseline_file="../instrument.expected",
-    actual_file="instrument.out",
-)
+check_instrumented_sources("instrument.out", ["main.adb"])
 
 thistest.result()

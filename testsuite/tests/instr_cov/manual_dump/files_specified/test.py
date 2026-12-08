@@ -93,6 +93,24 @@ build_run_and_coverage(
 check_xcov_reports("xcov", expected_xcov)
 tmp.to_homedir()
 
+thistest.log("====== Subprocess instrumentation ======")
+tmp = Wdir("tmp_subprocess")
+build_run_and_coverage(
+    gprsw=get_gprsw(),
+    covlevel="stmt",
+    mains=mains_exe,
+    extra_coverage_args=["--annotate=xcov", "--output-dir=xcov"],
+    dump_trigger="manual",
+    extra_instr_args=[
+        "--force-parallelism",
+        "-j1",
+        "--manual-dump-files=" + ",".join(manual_files),
+    ],
+    manual_prj_name="main",
+)
+check_xcov_reports("xcov", expected_xcov)
+tmp.to_homedir()
+
 # Same test as above, but passes
 # `--manual-dump-files foo.c --manual-dump-files bar.c`
 # instead of `--manual-dump-files=foo.c,bar.c`
@@ -159,6 +177,7 @@ for label, dump_trigger, files, error in [
     ),
 ]:
     instr_out = f"{label}.out"
+    thistest.log(f"== {label} ==")
     xcov(
         [
             "instrument",

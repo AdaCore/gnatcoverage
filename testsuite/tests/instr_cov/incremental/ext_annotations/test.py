@@ -3,9 +3,9 @@ Simple sanity checking test for the add-annotation, delete-annotation and
 show-annotation commands.
 """
 
+from SCOV.instr import check_instrumented_sources
 from SCOV.minicheck import xcov, xcov_instrument
 from SUITE.context import thistest
-from SUITE.control import env
 from SUITE.cutils import Wdir
 from SUITE.gprutils import GPRswitches
 from SUITE.tutils import gprfor
@@ -22,10 +22,13 @@ gprsw = GPRswitches(
         langs=["Ada", "C"],
     )
 )
-env.add_search_path("ADA_DEBUG_FILE", "../../.gnatdebug")
 
 # Instrument without external annotations
-xcov_instrument(gprsw, covlevel="stmt+decision")
+thistest.log("Instrument without external annotations")
+xcov_instrument(
+    gprsw, covlevel="stmt+decision", out="initial-instrument.out", quiet=False
+)
+check_instrumented_sources("initial-instrument.out", ["main.adb", "foo.c"])
 
 # Add an annotation file
 xcov(
@@ -58,16 +61,15 @@ xcov(
 
 # Instrument with external annotations. GNATcoverage should reinstrument
 # every file.
+thistest.log("Instrument after adding external annotations")
 xcov_instrument(
     gprsw,
     covlevel="stmt+decision",
     extra_args=[f"--external-annotations={annotation_file}"],
     out="instrument-with-switch.out",
+    quiet=False,
 )
-thistest.fail_if_diff(
-    baseline_file="../instrument-with-switch.expected",
-    actual_file="instrument-with-switch.out",
-)
+check_instrumented_sources("instrument-with-switch.out", ["main.adb", "foo.c"])
 
 # Delete the annotations and add a new one
 xcov(
@@ -102,14 +104,15 @@ xcov(
     force_project_args=True,
 )
 # Check that gnatcov instrument reinstruments the file
+thistest.log("Instrument after changing external annotations")
 xcov_instrument(
     gprsw,
     covlevel="stmt+decision",
     extra_args=[f"--external-annotations={annotation_file}"],
     out="instrument-with-annotations.out",
+    quiet=False,
 )
-thistest.fail_if_diff(
-    baseline_file="../instrument-with-annotations.expected",
-    actual_file="instrument-with-annotations.out",
+check_instrumented_sources(
+    "instrument-with-annotations.out", ["main.adb", "foo.c"]
 )
 thistest.result()
