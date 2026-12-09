@@ -217,6 +217,10 @@ package body SS_Annotations is
    --  Helper for the above procedure, validate a single entry, if it is ok
    --  then copy it in Valid_Annotation_DB, otherwise emit a warning.
 
+   procedure Warn_Loading_Error (Msg : String);
+   --  Do not print Msg if we are in an instrument-source context, as such
+   --  messages were already displayed by the instrument command.
+
    procedure Check_New_Entry_Diags (Diags : Load_Diagnostic_Arr);
    --  Check if Diags is empty, and if not error out while displaying the
    --  diagnostics.
@@ -451,6 +455,17 @@ package body SS_Annotations is
            ("Wrong value for " & Sw & ": " & Switches.Exception_Info (Exc));
    end Get_Or_Error;
 
+   ------------------------
+   -- Warn_Loading_Error --
+   ------------------------
+
+   procedure Warn_Loading_Error (Msg : String) is
+   begin
+      if Args.Command /= Cmd_Instrument_Source then
+         Warn (Msg);
+      end if;
+   end Warn_Loading_Error;
+
    --------------------------
    -- Load_Ext_Annotations --
    --------------------------
@@ -478,7 +493,7 @@ package body SS_Annotations is
          Ext_Annotation_Trace.Trace
            ("Loading external annotations from " & (+Annotation_File));
          for Diag of Load_Diags loop
-            Warn (Format_Diagnostic (Diag));
+            Warn_Loading_Error (Format_Diagnostic (Diag));
          end loop;
       end;
    end Load_Ext_Annotations;
@@ -2443,7 +2458,7 @@ package body SS_Annotations is
 
    begin
       if Entr.Annotations.Length = 0 then
-         Warn
+         Warn_Loading_Error
            ("Entry """
             & (+Identifier)
             & """ has no annotations, it will be ignored.");
@@ -2481,7 +2496,7 @@ package body SS_Annotations is
                    Annot.Get ("decision").As_Integer
                    not in 0 .. Any_Integer (Natural'Last)
                then
-                  Warn
+                  Warn_Loading_Error
                     ("Invalid decision offset for external exemption"
                      & " annotation """
                      & (+Identifier)
@@ -2520,7 +2535,7 @@ package body SS_Annotations is
                   --  "xcov."
 
                   if Has_Prefix (+Get_Or_Null (Annot, "purpose"), "xcov.") then
-                     Warn
+                     Warn_Loading_Error
                        ("Entry """
                         & (+Identifier)
                         & """ has an unknown annotation kind, it will be"
@@ -2539,7 +2554,7 @@ package body SS_Annotations is
                   if Get_Or_Null (Annot, "justification")
                     = Null_Unbounded_String
                   then
-                     Warn
+                     Warn_Loading_Error
                        ("Missing or empty justification for external"
                         & " exemption annotation """
                         & (+Identifier)
@@ -2551,7 +2566,7 @@ package body SS_Annotations is
                      if not Annot.Has ("outcome")
                        or else Annot.Get ("outcome").Kind /= TOML_Boolean
                      then
-                        Warn
+                        Warn_Loading_Error
                           ("Missing or invalid outcome for external exemption"
                            & " annotation """
                            & (+Identifier)
@@ -2568,7 +2583,7 @@ package body SS_Annotations is
                          not in Any_Integer (Condition_Index'First)
                               .. Any_Integer (Condition_Index'Last)
                      then
-                        Warn
+                        Warn_Loading_Error
                           ("Missing or invalid condition for external"
                            & " exemption annotation """
                            & (+Identifier)
@@ -2584,7 +2599,7 @@ package body SS_Annotations is
                      if not Annot.Has ("values")
                        or else not Valid_Values (Annot.Get ("values"))
                      then
-                        Warn
+                        Warn_Loading_Error
                           ("Missing or invalid values for external"
                            & " exemption annotation """
                            & (+Identifier)
@@ -2599,7 +2614,7 @@ package body SS_Annotations is
                   if Annot.Has ("insert_after")
                     and then Annot.Get ("insert_after").Kind /= TOML_Boolean
                   then
-                     Warn
+                     Warn_Loading_Error
                        ("Wrong type for ""insert_after"" flag in entry """
                         & (+Identifier)
                         & """, it will be ignored.");
@@ -2609,7 +2624,7 @@ package body SS_Annotations is
                     and then Annot.Has ("trace_prefix")
                     and then Annot.Get ("trace_prefix").Kind /= TOML_String
                   then
-                     Warn
+                     Warn_Loading_Error
                        ("Wrong type for ""trace_prefix"" in entry """
                         & (+Identifier)
                         & """, it will be ignored.");

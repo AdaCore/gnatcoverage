@@ -1,7 +1,8 @@
 """
 Test that gnatcov emits the expected diagnostics when loading external
-annotations, for unknown annotations kinds or ill-formed annotation
-payloads.
+annotations with unknown kinds or ill-formed payloads. In subprocess mode,
+only the parent should report these warnings, so both modes must match the
+same baseline.
 """
 
 from e3.testsuite.driver.diff import Substitute
@@ -12,34 +13,37 @@ from SUITE.cutils import Wdir
 from SUITE.gprutils import GPRswitches
 from SUITE.tutils import gprfor
 
-tmp = Wdir("tmp_")
-
-prj = gprfor(mains=["main.adb"], srcdirs=[".."])
-
-log = "instr.log"
-
-# Instrument the project with all the external exemptions
-xcov_instrument(
-    gprsw=GPRswitches(root_project=prj),
-    covlevel="stmt",
-    dump_trigger="manual",
-    extra_args=[
-        "--external-annotations=../buffers.toml",
-        "--external-annotations=../exemptions.toml",
-        "--external-annotations=../load_fail.toml",
-        "--external-annotations=../cov_off.toml",
-    ],
-    tolerate_messages=".*",
-    out=log,
-)
-
+tmp = Wdir()
 refiners = thistest.report_output_refiners() + [Substitute("\\", "/")]
+annotations = [
+    "--external-annotations=../buffers.toml",
+    "--external-annotations=../exemptions.toml",
+    "--external-annotations=../load_fail.toml",
+    "--external-annotations=../cov_off.toml",
+]
 
-thistest.fail_if_diff(
-    "../expected.txt",
-    log,
-    failure_message="Unexpected messages for 'gnatcov instrument' output",
-    output_refiners=refiners,
-)
+for mode, mode_args in (
+    ("serial", ["-j1"]),
+    ("subprocess", ["-j1", "--force-parallelism"]),
+):
+    tmp.to_subdir(f"tmp_{mode}")
+    gprsw = GPRswitches(
+        root_project=gprfor(mains=["main.adb"], srcdirs=[".."])
+    )
+
+    thistest.log(f"== {mode} ==")
+    xcov_instrument(
+        gprsw=gprsw,
+        covlevel="stmt",
+        dump_trigger="manual",
+        extra_args=mode_args + annotations,
+        tolerate_messages=".*",
+    )
+    thistest.fail_if_diff(
+        baseline_file="../expected.txt",
+        actual_file="instrument.log",
+        failure_message=f"{mode}: annotation diagnostics",
+        output_refiners=refiners,
+    )
 
 thistest.result()
