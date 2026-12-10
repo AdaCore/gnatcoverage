@@ -587,6 +587,7 @@ package body Annotations is
       --  Compute lines state, files and global statistics
 
       Global_Stats := (others => 0);
+      Global_Ob_Stats := (others => <>);
       Files_Table_Iterate (Compute_File_State'Access);
 
       --  Print
