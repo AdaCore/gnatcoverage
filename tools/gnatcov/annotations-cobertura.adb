@@ -313,9 +313,10 @@ package body Annotations.Cobertura is
       Branch_Rate      : out Rate_Type) is
    begin
       Branches_Valid :=
-        Ob_Stats (Decision).Stats (Covered)
-        + Ob_Stats (Decision).Stats (Not_Covered)
-        + Ob_Stats (Decision).Stats (Partially_Covered);
+        2
+        * (Ob_Stats (Decision).Stats (Covered)
+           + Ob_Stats (Decision).Stats (Not_Covered)
+           + Ob_Stats (Decision).Stats (Partially_Covered));
       Branches_Covered :=
         2
         * Ob_Stats (Decision).Stats (Covered)
