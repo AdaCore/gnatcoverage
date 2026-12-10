@@ -26,6 +26,7 @@ with Clang.Index;              use Clang.Index;
 with GNATCOLL.Utils;           use GNATCOLL.Utils;
 
 with Diagnostics;        use Diagnostics;
+with Files_Table;
 with Instrument.C_Utils; use Instrument.C_Utils;
 with Instrument.Common;  use Instrument.Common;
 with SS_Annotations;     use SS_Annotations;
@@ -217,7 +218,7 @@ package body Instrument.C_Annotations is
    Buffer_Reset_Group       : constant := 3;
 
    Line_Directive_Regexp : constant Pattern_Matcher :=
-     Compile ("# (\d+) ""(\S+)""(?: \d)?");
+     Compile ("^\s*# (\d+) ""(\S+)""(?: \d)?");
    --  Pattern matching GNU style line directives, used in Remap_Locations.
 
    package Sloc_To_Index_Maps is new
@@ -876,6 +877,9 @@ package body Instrument.C_Annotations is
 
       Next_Sloc : Cursor := Slocs.First;
 
+      Lexer           : Files_Table.Preprocessing_Context;
+      Is_PP_Directive : Boolean;
+
       procedure Get_Next_Line;
       --  Update Next_Line and Next_Line_Index to point to the next line of
       --  Filename in Str, based on the current position in Current_Line
@@ -901,57 +905,66 @@ package body Instrument.C_Annotations is
          loop
             Next_Line_Index := GNATCOLL.Utils.Next_Line (Str, Next_Line_Index);
 
-            --  Parse the line directive, if this line contains one. This
-            --  matches GCC-style directives, for instance:
-            --
-            --     # 9 "foo.c" 2
+            declare
+               Line : String renames
+                 Str (Next_Line_Index .. Line_End (Str, Next_Line_Index));
+               --  Pass a slice so that the regexp's ^ anchor refers to this
+               --  line (the regpat implementation in the runtime only matches
+               --  ^ to the first element of Data, instead of taking the
+               --  Data_First argument into account).
+            begin
 
-            if Str (Next_Line_Index) = '#'
-              and then Next_Line_Index < Str'Last
-              and then Str (Next_Line_Index + 1) = ' '
-            then
-               Match
-                 (Self       => Line_Directive_Regexp,
-                  Data       => Str,
-                  Matches    => Line_Matches,
-                  Data_First => Next_Line_Index,
-                  Data_Last  => Line_End (Str, Next_Line_Index));
-            else
-               Line_Matches := (others => No_Match);
-            end if;
+               --  Parse the line directive, if this line contains one. This
+               --  matches GCC-style directives, for instance:
+               --
+               --     # 9 "foo.c" 2
 
-            if Line_Matches (0) /= No_Match then
-               In_Directive := True;
-
-               declare
-                  Directive_Filename : constant String :=
-                    Interpret_Escape_Sequence
-                      (Str (Line_Matches (2).First .. Line_Matches (2).Last));
-                  Directive_Line     : constant Natural :=
-                    Natural'Value
-                      (Str (Line_Matches (1).First .. Line_Matches (1).Last));
-               begin
-                  --  Ignore line directives which state a '0' line, as they
-                  --  don't provide any meaningful insight.
-
-                  if Directive_Filename = Filename and then Directive_Line /= 0
-                  then
-                     Next_Line := Directive_Line;
-                     In_File := True;
-                  else
-                     In_File := False;
-                  end if;
-               end;
-
-            --  Otherwise, we only need to bump the line number if in the right
-            --  file and if the previous line was not a directive.
-
-            else
-               if In_File and then not In_Directive then
-                  Next_Line := Next_Line + 1;
+               Files_Table.Process_Line (Lexer, Line, Is_PP_Directive);
+               if Is_PP_Directive then
+                  Match
+                    (Self    => Line_Directive_Regexp,
+                     Data    => Line,
+                     Matches => Line_Matches);
+               else
+                  Line_Matches := (others => No_Match);
                end if;
-               In_Directive := False;
-            end if;
+
+               if Line_Matches (0) /= No_Match then
+                  In_Directive := True;
+
+                  declare
+                     Directive_Filename : constant String :=
+                       Interpret_Escape_Sequence
+                         (Line
+                            (Line_Matches (2).First .. Line_Matches (2).Last));
+                     Directive_Line     : constant Natural :=
+                       Natural'Value
+                         (Line
+                            (Line_Matches (1).First .. Line_Matches (1).Last));
+                  begin
+                     --  Ignore line directives which state a '0' line, as they
+                     --  don't provide any meaningful insight.
+
+                     if Directive_Filename = Filename
+                       and then Directive_Line /= 0
+                     then
+                        Next_Line := Directive_Line;
+                        In_File := True;
+                     else
+                        In_File := False;
+                     end if;
+                  end;
+
+               --  Otherwise, we only need to bump the line number if in the
+               --  right file and if the previous line was not a directive.
+
+               else
+                  if In_File and then not In_Directive then
+                     Next_Line := Next_Line + 1;
+                  end if;
+                  In_Directive := False;
+               end if;
+            end;
 
             --  Exit when we found the first line that is not a line
             --  directive and that belongs to Filename, or we've reach the end
@@ -974,6 +987,9 @@ package body Instrument.C_Annotations is
       if not Has_Element (Next_Sloc) then
          return;
       end if;
+
+      Files_Table.Process_Line
+        (Lexer, Str (Str'First .. Line_End (Str, Str'First)), Is_PP_Directive);
 
       loop
          --  If the next line in the file is the same as the one of Next_Sloc,

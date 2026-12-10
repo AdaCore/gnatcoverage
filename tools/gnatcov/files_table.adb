@@ -19,6 +19,7 @@
 with Ada.Containers.Hashed_Maps;
 with Ada.Directories;
 with Ada.Unchecked_Deallocation;
+with Ada.Strings.Fixed;
 
 with System;
 with System.Address_To_Access_Conversions;
@@ -2641,6 +2642,171 @@ package body Files_Table is
       end loop;
    end LLVM_JSON_Load;
 
+   ------------------
+   -- Process_Line --
+   ------------------
+
+   procedure Process_Line
+     (Self         : in out Preprocessing_Context;
+      Line         : String;
+      Is_Directive : out Boolean)
+   is
+      use Ada.Strings.Fixed;
+      I : Integer := Line'First;
+      --  Current index of the next character to be processed in the line
+      --  string.
+
+      Tmp : Natural;
+      --  General purpose temporary index, used when advancing by more than a
+      --  fixed amount of characters.
+
+      In_PP_Number : Boolean := False;
+      --  Whether the character at index I is within a preprocessing number
+      --  spelling. This is not part of the context as preprocessing numbers
+      --  are contained within a single line. They still need to be processed
+      --  as C++ introduced the single and double quotes as digits separators
+      --  which must not be interpreted as a literal start.
+
+      function Is_Identifier (C : Character) return Boolean
+      is (C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+      --  Whether C can appear in an C/C++ identifier.
+      --
+      --  ??? Does not take into account unicode code points?
+
+   begin
+      --  Preprocessing directives occupy their own lines. Their operands
+      --  (in particular filenames) must not affect comment/literal state.
+
+      while I <= Line'Last and then Line (I) in ' ' | ASCII.HT .. ASCII.CR loop
+         I := I + 1;
+      end loop;
+      Is_Directive :=
+        Self.State = Code and then I <= Line'Last and then Line (I) = '#';
+      if Is_Directive then
+         return;
+      end if;
+
+      I := Line'First;
+      while I <= Line'Last loop
+         case Self.State is
+            when Block_Comment                      =>
+
+               --  Look for the end of a block comment on the line, if not
+               --  found the state remains unchanged and we can move to the
+               --  next line.
+
+               Tmp :=
+                 Index (Line, "*/", From => I, Going => Ada.Strings.Forward);
+               if Tmp /= 0 then
+                  Self.State := Code;
+                  I := Tmp + 2;
+               else
+                  return;
+               end if;
+
+            when Raw_String                         =>
+
+               --  Same for raw strings, but use the stored custom delimiter
+
+               Tmp :=
+                 Index
+                   (Line,
+                    +Self.Raw_End,
+                    From  => I,
+                    Going => Ada.Strings.Forward);
+               if Tmp /= 0 then
+                  I := Tmp + Length (Self.Raw_End);
+                  Self.State := Code;
+               else
+                  return;
+               end if;
+
+            when String_Literal | Character_Literal =>
+               if Line (I) = '\' then
+                  I := I + 2;
+               elsif (Self.State = String_Literal and then Line (I) = '"')
+                 or else
+                   (Self.State = Character_Literal and then Line (I) = ''')
+               then
+                  Self.State := Code;
+                  I := I + 1;
+               else
+                  I := I + 1;
+               end if;
+
+            when Code                               =>
+               if Has_Prefix (Line (I .. Line'Last), "//") then
+                  return;
+               elsif Has_Prefix (Line (I .. Line'Last), "/*") then
+                  Self.State := Block_Comment;
+                  I := I + 2;
+               elsif Has_Prefix (Line (I .. Line'Last), "R""")
+                 or else Has_Prefix (Line (I .. Line'Last), "u8R""")
+                 or else Has_Prefix (Line (I .. Line'Last), "uR""")
+                 or else Has_Prefix (Line (I .. Line'Last), "UR""")
+                 or else Has_Prefix (Line (I .. Line'Last), "LR""")
+               then
+                  --  Find the opening quote marking the end of the raw
+                  --  delimiter.
+
+                  while Line (I) /= '"' loop
+                     I := I + 1;
+                  end loop;
+                  I := I + 1;
+                  Tmp := I;
+                  while I <= Line'Last and then Line (I) /= '(' loop
+                     I := I + 1;
+                  end loop;
+                  Self.Raw_End := +(")" & Line (Tmp .. I - 1) & '"');
+                  Self.State := Raw_String;
+                  I := I + 1;
+               elsif Line (I) = '"' then
+                  Self.State := String_Literal;
+                  I := I + 1;
+               elsif Line (I) = ''' then
+                  Self.State := Character_Literal;
+                  I := I + 1;
+               elsif Line (I) in '0' .. '9'
+                 or else
+                   (Line (I) = '.'
+                    and then I < Line'Last
+                    and then Line (I + 1) in '0' .. '9')
+               then
+                  --  Skip preprocessing numbers, including C++ digit
+                  --  separators, which do not open character literals.
+                  --
+                  --  This doesn't exactly match what a preprocessing number
+                  --  really is (we should accept any unicode value as
+                  --  identifier characters, but not after a digits separator),
+                  --  but we hope that it won't be too much of a problem in
+                  --  practice.
+
+                  I := I + 1;
+                  In_PP_Number := True;
+                  while I <= Line'Last and then In_PP_Number loop
+                     if I < Line'Last
+                       and then Line (I) in 'E' | 'e' | 'P' | 'p'
+                       and then Line (I + 1) in '-' | '+'
+                     then
+                        I := I + 2;
+                     elsif I < Line'Last
+                       and then Line (I) = '''
+                       and then Is_Identifier (Line (I + 1))
+                     then
+                        I := I + 2;
+                     elsif Is_Identifier (Line (I)) or Line (I) = '.' then
+                        I := I + 1;
+                     else
+                        In_PP_Number := False;
+                     end if;
+                  end loop;
+               else
+                  I := I + 1;
+               end if;
+         end case;
+      end loop;
+   end Process_Line;
+
    ------------------------
    -- Postprocess_Source --
    ------------------------
@@ -2656,8 +2822,9 @@ package body Files_Table is
       declare
          Line_Marker_Pattern : constant GNAT.Regpat.Pattern_Matcher :=
            Compile
-             ("\s*#\s*"
-              --  Start of the line directive
+             ("^\s*#\s*"
+              --  Start of the line directive, cannot have any non whitespace
+              --  before the directive.
 
               & "([0-9]+)"
               --  Line index
@@ -2670,9 +2837,6 @@ package body Files_Table is
               --  Trailing flags;
 
              );
-
-         PP_Directive_Pattern : constant GNAT.Regpat.Pattern_Matcher :=
-           Compile ("\s*#");
 
          Add_New_Line : Boolean := True;
 
@@ -2689,12 +2853,21 @@ package body Files_Table is
          --  a line directive.
 
          Matches : Match_Array (0 .. 3);
+
+         Lexer : Preprocessing_Context;
+
       begin
          while not End_Of_File (Preprocessed_File) loop
             declare
-               Line : constant String := Get_Line (Preprocessed_File);
+               Line         : constant String := Get_Line (Preprocessed_File);
+               Is_Directive : Boolean;
             begin
-               Match (Line_Marker_Pattern, Line, Matches);
+               Process_Line (Lexer, Line, Is_Directive);
+               if Is_Directive then
+                  Match (Line_Marker_Pattern, Line, Matches);
+               else
+                  Matches := (others => No_Match);
+               end if;
                if Matches (0) /= No_Match then
                   Line_Marker_Line :=
                     Integer'Value
@@ -2725,7 +2898,7 @@ package body Files_Table is
                      Put (Postprocessed_File, Line);
                   end if;
                else
-                  PP_Directive_Matched := Match (PP_Directive_Pattern, Line);
+                  PP_Directive_Matched := Is_Directive;
                   if Add_New_Line then
                      New_Line (Postprocessed_File);
                   end if;
