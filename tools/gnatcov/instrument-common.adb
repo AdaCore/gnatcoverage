@@ -1303,7 +1303,7 @@ package body Instrument.Common is
         Main_Part_Src.Owning_View;
       Output_Directory : constant GPR2.Path_Name.Object :=
         (if In_Library_Dir and then Prj.Is_Library
-         then Prj.Library_Ali_Directory
+         then Prj.Library_Directory
          else Prj.Object_Directory);
 
    begin
