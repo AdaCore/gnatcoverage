@@ -585,7 +585,6 @@ package body Files_Table is
          return;
       end if;
 
-      FI.Lines.Reserve_Capacity (Ada.Containers.Count_Type (Line));
       for J in FI.Lines.Last_Index + 1 .. Line loop
          declare
             LI : constant Line_Info_Access := Create_Line_Info;
