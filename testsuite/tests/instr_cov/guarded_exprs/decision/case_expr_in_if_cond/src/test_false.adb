@@ -7,8 +7,8 @@ begin
 end Test_False;
 
 --# pkg.adb
--- /if/              l+ ## 0
--- /case/            l! ## dT-
+-- /if/              l! ## dT-
+-- /case/            l! ## 0
 -- /when_dog_cat/    l! ## g-
 -- /when_cow/        l! ## 0
 -- /return_pet/      l- ## s-
