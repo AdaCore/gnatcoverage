@@ -138,12 +138,22 @@ package body Outputs is
       end loop;
       End_Search (Search);
 
-      --  Do the deletion
+      Delete_Files (To_Delete, Keep_Going, Trace);
+   end Clean_Dir;
 
-      for Source of To_Delete loop
+   ------------------
+   -- Delete_Files --
+   ------------------
+
+   procedure Delete_Files
+     (Files      : File_Sets.Set;
+      Keep_Going : Boolean;
+      Trace      : Logging.GNATCOLL_Trace) is
+   begin
+      for Source of Files loop
          begin
             Trace.Trace ("Deleting " & Source.Display_Full_Name);
-            Delete_File (Source.Display_Full_Name);
+            Ada.Directories.Delete_File (Source.Display_Full_Name);
          exception
             when
               Exc : Ada.IO_Exceptions.Use_Error | Ada.IO_Exceptions.Name_Error
@@ -155,7 +165,7 @@ package body Outputs is
                end if;
          end;
       end loop;
-   end Clean_Dir;
+   end Delete_Files;
 
    -----------
    -- Error --
