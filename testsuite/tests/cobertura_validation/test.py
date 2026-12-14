@@ -65,6 +65,19 @@ def build_run_coverage_and_check(
         mv("src_hidden", "src")
     parser = etree.XMLParser(dtd_validation=True)
     report = etree.parse(os.path.join("obj", filename), parser)
+
+    # Regression check: gnatcov used to not reset the global obligation counts
+    # between two reports which resulted in wrong count numbers.
+    if covlevel == "stmt+mcdc":
+        xcov([*xcov_args, "--annotate=xml"], out="multi-coverage.log")
+        multi_report = etree.parse(os.path.join("obj", "cobertura", filename))
+        for attr in ("branches-covered", "branches-valid"):
+            thistest.fail_if_not_equal(
+                f"Cobertura {attr} when also generating XML",
+                report.getroot().attrib[attr],
+                multi_report.getroot().attrib[attr],
+            )
+
     if expected_filenames:
         filenames = set()
         for elt in report.getroot().iter():
@@ -76,6 +89,25 @@ def build_run_coverage_and_check(
             "\n".join(sorted(expected_filenames)),
             "\n".join(sorted(filenames)),
         )
+
+    # The Ada decision takes one outcome and the C decision takes both.
+    # This gives three covered branches out of four.
+    if covlevel == "stmt+mcdc":
+        root = report.getroot()
+        for attr, expected in (
+            ("branches-covered", "3"),
+            ("branches-valid", "4"),
+            ("branch-rate", "0.75"),
+        ):
+            thistest.fail_if_not_equal(attr, expected, root.get(attr))
+
+        for name, rate in (("test.adb", "0.50"), ("lib.c", "1.00")):
+            for tag in ("package", "class"):
+                thistest.fail_if_not_equal(
+                    f"{tag} branch rate for {name}",
+                    [rate],
+                    report.xpath(f"//{tag}[@name='{name}']/@branch-rate"),
+                )
 
 
 # For both source and object coverage, check that the output "cobertura.xml"
