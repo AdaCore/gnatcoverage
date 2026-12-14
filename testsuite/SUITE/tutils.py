@@ -74,6 +74,9 @@ XCOV = xcov_pgm(thistest.options.auto_arch)
 VALGRIND = "valgrind" + env.host.os.exeext
 
 MEMCHECK_LOG = "memcheck.log"
+MEMCHECK_SUPPRESSIONS = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "valgrind-suppressions.txt")
+)
 CALLGRIND_LOG = "callgrind-{}.log"
 
 # Pattern to match the line in gprls' verbose output that specifies the full
@@ -812,7 +815,12 @@ def maybe_valgrind(command: Iterable[str]) -> list[str]:
     if not thistest.options.enable_valgrind:
         prefix = []
     elif thistest.options.enable_valgrind == "memcheck":
-        prefix = [VALGRIND, "-q", "--log-file=%s" % MEMCHECK_LOG]
+        prefix = [
+            VALGRIND,
+            "-q",
+            "--log-file=%s" % MEMCHECK_LOG,
+            f"--suppressions={MEMCHECK_SUPPRESSIONS}",
+        ]
     elif thistest.options.enable_valgrind == "callgrind":
         log_file = CALLGRIND_LOG.format(thistest.create_callgrind_id())
         prefix = [
