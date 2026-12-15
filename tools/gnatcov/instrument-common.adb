@@ -22,7 +22,6 @@ with Ada.Directories;
 with GPR2;
 with GPR2.Containers;
 with GPR2.Build.Command_Line;
-with GPR2.Project.Attribute;
 with GPR2.Project.Attribute_Index;
 with GPR2.Project.Registry.Attribute;
 
@@ -1373,6 +1372,51 @@ package body Instrument.Common is
       return Result;
    end Compilation_Unit_Options;
 
+   ----------------------
+   -- Compiler_Options --
+   ----------------------
+
+   function Compiler_Options
+     (Prj      : GPR2.Project.View.Object;
+      Lang     : C_Family_Language;
+      Switches : GPR2.Project.Attribute.Object) return String_Vectors.Vector
+   is
+      package Compiler renames GPR2.Project.Registry.Attribute.Compiler;
+
+      Index   : constant GPR2.Project.Attribute_Index.Object :=
+        GPR2.Project.Attribute_Index.Create (Image (Lang));
+      Args    : String_Vectors.Vector;
+      Options : Analysis_Options;
+      Result  : String_Vectors.Vector;
+
+      procedure Append (Attr : GPR2.Project.Attribute.Object);
+      --  If Attr - a string list GPR attribute - is defined, then append its
+      --  values to Args.
+
+      ------------
+      -- Append --
+      ------------
+
+      procedure Append (Attr : GPR2.Project.Attribute.Object) is
+      begin
+         if Attr.Is_Defined then
+            for S of Attr.Values loop
+               Args.Append (+S.Text);
+            end loop;
+         end if;
+      end Append;
+
+   begin
+      Append (Prj.Attribute (Compiler.Leading_Required_Switches, Index));
+      Append (Prj.Attribute (Compiler.Required_Switches, Index));
+      Append (Switches);
+      Append (Prj.Attribute (Compiler.Trailing_Required_Switches, Index));
+
+      Import_From_Args (Options, Args);
+      Add_Options (Result, Options, Pass_Builtins => False);
+      return Result;
+   end Compiler_Options;
+
    -----------------------
    -- Load_From_Project --
    -----------------------
@@ -1431,9 +1475,6 @@ package body Instrument.Common is
                Lang_Index : constant GPR2.Project.Attribute_Index.Object :=
                  GPR2.Project.Attribute_Index.Create (Image (Lang));
 
-               package R renames GPR2.Project.Registry.Attribute;
-
-               Options         : Analysis_Options;
                Switches        : GPR2.Project.Attribute.Object;
                Compiler_Driver : constant GPR2.Project.Attribute.Object :=
                  Prj.Attribute
@@ -1444,7 +1485,7 @@ package body Instrument.Common is
                --  registering a compilation unit for instrumentation, we also
                --  fill the compilation unit specific switches that will
                --  override the project defaults, if there are any (see
-               --  Add_Instrumented_Unit).
+               --  Add_Project_Source).
                --
                --  Language specific switches can be specified through the
                --  Compiler.Switches or the Compiler.Default_Switches
@@ -1461,24 +1502,8 @@ package body Instrument.Common is
                        Index => Lang_Index);
                end if;
 
-               --  If we manage to find appropriate switches, convert them to a
-               --  string vector import the switches.
-
-               if Switches.Is_Defined then
-                  declare
-                     Args : String_Vectors.Vector;
-                  begin
-                     for S of Switches.Values loop
-                        Args.Append (+S.Text);
-                     end loop;
-                     Import_From_Args (Options, Args);
-                  end;
-               end if;
-
-               Add_Options
-                 (Result.Compiler_Options (Lang),
-                  Options,
-                  Pass_Builtins => False);
+               Result.Compiler_Options (Lang) :=
+                 Compiler_Options (Prj, Lang, Switches);
 
                --  If we could not find a C compiler, stay silent at this
                --  point: the C instrumenter will complain if needed.

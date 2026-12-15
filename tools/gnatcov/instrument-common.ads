@@ -62,6 +62,7 @@ with GNAT.Regpat; use GNAT.Regpat;
 
 with GNATCOLL.JSON; use GNATCOLL.JSON;
 with GNATCOLL.VFS;  use GNATCOLL.VFS;
+with GPR2.Project.Attribute;
 with GPR2.Project.View;
 
 with GPR2.Build.Source;
@@ -1044,6 +1045,19 @@ package Instrument.Common is
    --  Return the list of options to pass to a gnatcov instrument-source /
    --  instrument-main for the given compilation unit Unit_Name, belonging to
    --  the project Prj.
+
+   function Compiler_Options
+     (Prj      : GPR2.Project.View.Object;
+      Lang     : C_Family_Language;
+      Switches : GPR2.Project.Attribute.Object) return String_Vectors.Vector;
+   --  Return the normalized options that GNATcoverage recognizes for
+   --  preprocessing and parsing Lang sources in Prj. Switches is the
+   --  applicable Compiler.Switches or Compiler.Default_Switches attribute.
+   --  Required switches apply even when Switches is undefined.
+   --
+   --  Forwarding all compiler switches to the preprocessor could introduce
+   --  conflicting options such as a second -o. The result also retains only
+   --  the last -D or -U for each macro.
 
    function Load_From_Project (Prj : GPR2.Project.View.Object) return Prj_Desc;
    --  Load the project description from the given project

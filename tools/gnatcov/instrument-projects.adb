@@ -430,30 +430,18 @@ is
                   declare
                      package R renames GPR2.Project.Registry.Attribute;
 
-                     Options       : Analysis_Options;
-                     Compiler_Opts : String_Vectors.Vector;
-                     Switches      : GPR2.Project.Attribute.Object;
-                     Basename      : constant String :=
+                     Basename : constant String :=
                        String (Source.Path_Name.Simple_Name);
-                  begin
-                     Switches :=
+                     Switches : constant GPR2.Project.Attribute.Object :=
                        Project.Attribute
                          (Name  => R.Compiler.Switches,
                           Index =>
                             GPR2.Project.Attribute_Index.Create (Basename));
+                  begin
                      if Switches.Is_Defined then
-                        declare
-                           Args : String_Vectors.Vector;
-                        begin
-                           for S of Switches.Values loop
-                              Args.Append (+S.Text);
-                           end loop;
-                           Import_From_Args (Options, Args);
-                        end;
-                        Add_Options
-                          (Compiler_Opts, Options, Pass_Builtins => False);
                         Prj_Info.Desc.Compiler_Options_Unit.Insert
-                          (Create_Normalized (Unit_Name), Compiler_Opts);
+                          (Create_Normalized (Unit_Name),
+                           Compiler_Options (Project, Language, Switches));
                      end if;
                   end;
                end if;
