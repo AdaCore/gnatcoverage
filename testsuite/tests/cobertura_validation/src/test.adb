@@ -12,8 +12,11 @@ procedure Test is
       return A and then B;
    end And_Then;
 
+   B : Boolean := False;
+   pragma Volatile (B);
+
 begin
    Put_Line (int'Image (Pkg.And_Then (0, 1)));
    Put_Line (int'Image (Pkg.And_Then (1, 1)));
-   Put_Line (Boolean'Image (And_Then (Pkg.Id (True), False)));
+   Put_Line (Boolean'Image (And_Then (Pkg.Id (True), B)));
 end Test;
