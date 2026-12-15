@@ -185,6 +185,7 @@ package Instrument.C is
 
    type Instr_Scheme_Type is
      (Instr_Stmt,
+      Instr_After_For_Init,
       Instr_Expr,
       Instr_In_Compound,
       Instr_Prefixed_CXXMemberCallExpr,
@@ -200,6 +201,20 @@ package Instrument.C is
    --
    --    witness;
    --    int a = 1;
+   --
+   --  Instr_After_For_Init places the range witness after the init-statement
+   --  so it runs only if initialization completes. After Fix_CXX_For_Ranges,
+   --
+   --    for (auto xs = f(); auto x : xs) {}
+   --
+   --  becomes
+   --
+   --    {
+   --      witness_init();
+   --      auto xs = f();
+   --      witness_range();
+   --      for (auto x : xs) {}
+   --    }
    --
    --  Sometimes we have to augment instead the underlying expression
    --  (Instr_Expr, when it is a statement expression):
