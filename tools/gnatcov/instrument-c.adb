@@ -418,25 +418,15 @@ package body Instrument.C is
    --  decisions, we would be instrumenting the decision at the wrong place,
    --  as we would instrument the initialization statement by moving it.
    --
-   --  Thus, we do the normal instrumentation process, which will yield an
-   --  unvalid C++ sequence, that we can easily fix in this procedure, by
-   --  moving around the rewritten code.
+   --  At entry, angle brackets mark the text added by instrumentation:
    --
-   --  The for ranges at the entry of this procedure will have been
-   --  instrumented as followed (the added code is identified by <>):
+   --  for (<witness_i();> int i = 0; <witness_j();> auto j : {1, 2}) {}<}>
    --
-   --  <witness_j();> for (<witness_i();> int i = 0; auto j : {1, 2}) {}<}>
-   --
-   --  Two things to note here: the witness_j is executed before "int i = 0;"
-   --  (which is wrong), and there is an unmatched closing brace.
-   --
-   --  To fix this, we actually need to move both the added code, _and_ the
-   --  initializer statement before the <witness_j();>, and insert an opening
-   --  brace before:
+   --  The range witness must run only if initialization completes. Move both
+   --  witnesses and the initializer together to preserve that order. Add the
+   --  opening brace to match the closing brace already in place:
    --
    --  <{><witness_i();> int i = 0; <witness_j();> for (auto j : {1, 2}) {}<}>
-   --
-   --  and now we have valid, and correctly instrumented code.
 
    ----------------------------
    -- Source level rewriting --
@@ -1414,9 +1404,16 @@ package body Instrument.C is
    procedure Register_CXX_For_Range
      (Pass : Instrument_Pass_Kind;
       UIC  : in out C_Unit_Inst_Context'Class;
-      N    : Cursor_T) is
+      N    : Cursor_T)
+   is
+      Init : constant Cursor_T := Get_For_Init (N);
    begin
-      UIC.Instrumented_CXX_For_Ranges.Append (N);
+      if not UIC.Disable_Instrumentation then
+         if Is_Expression (Kind (Init)) then
+            Insert_Text_After_End_Of (Init, ";", UIC.Rewriter);
+         end if;
+         UIC.Instrumented_CXX_For_Ranges.Append (N);
+      end if;
    end Register_CXX_For_Range;
 
    ---------------------------
@@ -1664,6 +1661,12 @@ package body Instrument.C is
                Text => Make_Statement_Witness (UIC, Buffers_Index, Bit),
                Rew  => UIC.Rewriter);
 
+         when Instr_After_For_Init             =>
+            Insert_Text_After_End_Of
+              (N    => Get_For_Init (SS.Statement),
+               Text => Make_Statement_Witness (UIC, Buffers_Index, Bit),
+               Rew  => UIC.Rewriter);
+
          when Instr_In_Compound                =>
             Insert_Text_In_Brackets
               (CmpdStmt => SS.Statement,
@@ -1857,27 +1860,16 @@ package body Instrument.C is
             For_Init_Stmt : constant Cursor_T := Get_For_Init (N);
             For_Init_Rng  : constant Source_Range_T :=
               Get_Cursor_Extent (For_Init_Stmt);
+            Init_Text     : constant String :=
+              CX_Rewriter_Get_Rewritten_Text (UIC.Rewriter, For_Init_Rng);
          begin
-            --  Get the rewritten text for the initializing statement and
-            --  move it before any rewritten text before the for statement.
-
-            CX_Rewriter_Insert_Text_Before
-              (UIC.Rewriter,
-               Loc,
-               CX_Rewriter_Get_Rewritten_Text (UIC.Rewriter, For_Init_Rng));
-
-            --  Open the outer scope. It was closed during the instrumentation
-            --  process, so we do not need to take care of that.
-
-            CX_Rewriter_Insert_Text_Before (UIC.Rewriter, Loc, "{");
             CX_Rewriter_Remove_Text (UIC.Rewriter, For_Init_Rng);
+            CX_Rewriter_Insert_Text_After (UIC.Rewriter, Loc, "{" & Init_Text);
 
-            --  for (; auto i : {1, 2}) is invalid C++ code so insert a dummy
-            --  initializing expression to avoid the null statement here, as
-            --  it is easier than trying to move around the comma.
-
-            CX_Rewriter_Insert_Text_Before
-              (UIC.Rewriter, Start_Sloc (For_Init_Stmt), "true");
+            if Is_Expression (Kind (For_Init_Stmt)) then
+               CX_Rewriter_Insert_Text_Before
+                 (UIC.Rewriter, Start_Sloc (For_Init_Stmt), "(void)0");
+            end if;
          end;
       end loop;
    end Fix_CXX_For_Ranges;
@@ -2933,7 +2925,10 @@ package body Instrument.C is
                     (For_Range_Decl,
                      C2           => ' ',
                      Insertion_N  => N,
-                     Instr_Scheme => Instr_Stmt);
+                     Instr_Scheme =>
+                       (if Is_Null (For_Init_Stmt)
+                        then Instr_Stmt
+                        else Instr_After_For_Init));
                   UIC.Pass.End_Statement_Block (UIC);
                   UIC.Pass.Start_Statement_Block (UIC);
                   Process_Expression (UIC, For_Range_Decl, 'X');
