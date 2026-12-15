@@ -33,6 +33,7 @@ package body Instrument.Actions.Instrument_Source.Process is
       Dump_Config  : Any_Dump_Config) is
    begin
       Self.Set_View (LU_Info.Instr_Project);
+
       if LU_Info.Language = Switches.Ada_Language then
          Self.Instrument_Object :=
            new Instrument.Actions.Instrument_Source.Ada.Object;

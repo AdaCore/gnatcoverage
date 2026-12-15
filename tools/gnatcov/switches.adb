@@ -391,16 +391,11 @@ package body Switches is
       end if;
 
       if Dump_Config.Manual_Trigger then
-         declare
-            Manual_Trigger_Str : Unbounded_String := +"--dump-trigger=manual";
-         begin
-            for Dump_File of Dump_Config.Manual_Indication_Files loop
-               Manual_Trigger_Str :=
-                 Manual_Trigger_Str & "," & Dump_File.Display_Full_Name;
-            end loop;
-
-            Result.Append (Create (+Manual_Trigger_Str));
-         end;
+         Result.Append (Create ("--dump-trigger=manual"));
+         for Dump_File of Dump_Config.Manual_Indication_Files loop
+            Result.Append
+              (Create ("--manual-dump-files=" & Dump_File.Display_Full_Name));
+         end loop;
       end if;
 
       case Dump_Config.Channel is

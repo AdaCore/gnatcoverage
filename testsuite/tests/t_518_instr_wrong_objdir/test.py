@@ -15,33 +15,41 @@ from SUITE.cutils import Wdir
 from SUITE.gprutils import GPRswitches
 from SUITE.tutils import gprfor
 
-tmp = Wdir("tmp_")
 
-lib_gpr = gprfor(
-    prjid="lib",
-    srcdirs=["../src-lib"],
-    mains=[],
-    extra='for Excluded_Source_Files use ("pkg.adb");',
-)
-root_gpr = gprfor(
-    prjid="root", srcdirs=["../src-root"], mains=["main.adb"], deps=["lib"]
-)
+tmp = Wdir()
+for label, instr_args in (
+    ("serial", ["-j1"]),
+    ("subprocess", ["-j1", "--force-parallelism"]),
+):
+    tmp.to_subdir(f"tmp_{label}")
 
-build_run_and_coverage(
-    gprsw=GPRswitches(root_project=root_gpr),
-    covlevel="stmt",
-    mains=["main"],
-    extra_coverage_args=["-axcov", "--output-dir=xcov"],
-)
-check_xcov_reports(
-    "xcov",
-    {
-        "lib.adb.xcov": {"+": {6}},
-        "lib.ads.xcov": {},
-        "main.adb.xcov": {"+": {6, 7}},
-        "pkg.adb.xcov": {"+": {6}},
-        "pkg.ads.xcov": {},
-    },
-)
+    gprfor(
+        prjid="lib",
+        srcdirs=["../src-lib"],
+        mains=[],
+        extra='for Excluded_Source_Files use ("pkg.adb");',
+    )
+    root_gpr = gprfor(
+        prjid="root", srcdirs=["../src-root"], mains=["main.adb"], deps=["lib"]
+    )
+
+    thistest.log(f"== {label} ==")
+    build_run_and_coverage(
+        gprsw=GPRswitches(root_project=root_gpr),
+        covlevel="stmt",
+        mains=["main"],
+        extra_instr_args=instr_args,
+        extra_coverage_args=["-axcov", "--output-dir=xcov"],
+    )
+    check_xcov_reports(
+        "xcov",
+        {
+            "lib.adb.xcov": {"+": {6}},
+            "lib.ads.xcov": {},
+            "main.adb.xcov": {"+": {6, 7}},
+            "pkg.adb.xcov": {"+": {6}},
+            "pkg.ads.xcov": {},
+        },
+    )
 
 thistest.result()

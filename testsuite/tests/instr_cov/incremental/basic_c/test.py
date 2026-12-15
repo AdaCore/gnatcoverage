@@ -3,13 +3,13 @@ Check that gnatcov does not reinstrument any unit when instrumenting
 consecutively a project without any file modification.
 """
 
+from SCOV.instr import check_instrumented_sources
 from SCOV.minicheck import (
     build_run_and_coverage,
     check_xcov_reports,
     xcov_instrument,
 )
 from SUITE.context import thistest
-from SUITE.control import env
 from SUITE.cutils import Wdir
 from SUITE.tutils import gprfor
 from SUITE.gprutils import GPRswitches
@@ -19,23 +19,25 @@ tmp = Wdir("tmp_")
 root_prj = gprfor(srcdirs=[".."], mains=["main.c"])
 
 # The first instrumentation command should instrument everything
+thistest.log("Initial instrumentation")
 xcov_instrument(
     gprsw=GPRswitches(root_project=root_prj),
     covlevel="stmt",
+    out="initial-instrument.out",
+    quiet=False,
 )
+check_instrumented_sources("initial-instrument.out", ["main.c", "pkg.c"])
 
 # Then, the second instrumentation command should not instrument anything
-env.add_search_path("ADA_DEBUG_FILE", "../../.gnatdebug")
+thistest.log("Instrument again without changes")
 build_run_and_coverage(
     gprsw=GPRswitches(root_project=root_prj),
     covlevel="stmt",
     mains=["main"],
     extra_coverage_args=["-axcov"],
+    quiet=False,
 )
-thistest.fail_if_diff(
-    baseline_file="../instrument.expected",
-    actual_file="instrument.log",
-)
+check_instrumented_sources("instrument.log", [])
 
 check_xcov_reports(
     "obj",

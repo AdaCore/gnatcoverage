@@ -1,3 +1,3 @@
 package Pkg2 is
-   procedure Foo is null;
+   procedure Foo;
 end Pkg2;

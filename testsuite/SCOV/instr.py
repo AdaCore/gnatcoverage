@@ -28,6 +28,25 @@ if TYPE_CHECKING:
     from e3.os.process import PIPE_VALUE, STDOUT_VALUE
 
 
+def check_instrumented_sources(
+    output_file: str, expected: Iterable[str]
+) -> None:
+    """
+    Check which sources were instrumented, independently of job order.
+
+    :param output_file: Log from the instrumentation command.
+    :param expected: Names of the sources expected to have been instrumented.
+    """
+    actual = re.findall(
+        r"^\[.*Instrument\]\s+(.*)$",
+        contents_of(output_file),
+        re.MULTILINE,
+    )
+    thistest.fail_if_not_equal(
+        "instrumented sources", sorted(expected), sorted(actual)
+    )
+
+
 def default_dump_trigger(mains: Iterable[str]) -> str:
     """Return the default dump trigger to use in testcases."""
     if thistest.options.default_dump_trigger:

@@ -3,18 +3,16 @@ Check reuse of shared Ada instrumentation across preprocessing changes.
 Cover file-specific configurations, the default, and compiler definitions.
 """
 
-from e3.testsuite.driver.diff import Substitute
-
+from SCOV.instr import check_instrumented_sources
 from SCOV.minicheck import xcov_instrument
 from SUITE.context import thistest
-from SUITE.control import env
 from SUITE.cutils import Wdir, text_to_file
 from SUITE.gprutils import GPRswitches
 from SUITE.tutils import gprfor
 
 
 tmp = Wdir()
-env.add_search_path("ADA_DEBUG_FILE", "../../.gnatdebug")
+all_sources = ["pkg.adb", "test2.adb"]
 
 
 def shared_project(compiler_extra: str = "") -> str:
@@ -24,25 +22,6 @@ def shared_project(compiler_extra: str = "") -> str:
         srcdirs=["../shared"],
         objdir="obj_shared",
         compiler_extra=compiler_extra,
-    )
-
-
-def check_instrumented(label: str, baseline: str) -> None:
-    # Scheduler iteration counts differ between execution modes.
-    thistest.fail_if_diff(
-        baseline_file=f"../{baseline}.expected",
-        actual_file="instrument.log",
-        failure_message=label,
-        output_refiners=thistest.report_output_refiners()
-        + [
-            Substitute(
-                "[GPR.ACTIONS_SCHEDULER] Starting the graph iterator\n"
-            ),
-            Substitute(
-                "[GPR.ACTIONS_SCHEDULER] End of iteration: "
-                "status /= pending and no more nodes available\n"
-            ),
-        ],
     )
 
 
@@ -78,21 +57,23 @@ for parallel in (False, True):
     # instrumentation between the two root projects.
     for i, project in enumerate(projects, 1):
         thistest.log(f"Initial instrumentation: test{i}")
-        xcov_instrument(project, covlevel="stmt", extra_args=extra_args)
-        check_instrumented(
-            f"{parallel=}, test{i}",
-            "instrument-all" if i == 1 else "reuse-shared",
+        xcov_instrument(
+            project, covlevel="stmt", extra_args=extra_args, quiet=False
+        )
+        check_instrumented_sources(
+            "instrument.log",
+            ["pkg.adb", "test1.adb"] if i == 1 else ["test2.adb"],
         )
 
     # Body settings affect Pkg, while spec settings also affect its callers.
     definitions = {"test2.adb": "-DVALUE=value2"}
-    for source, options, baseline in (
-        ("test2.adb", "-DVALUE=value3", "reuse-shared"),
-        ("pkg.adb", "-DVALUE=value1", "reuse-main"),
-        ("pkg.adb", "-DVALUE=value2", "reuse-main"),
-        ("pkg.ads", "-DA=one -DB=two", "instrument-all"),
-        ("pkg.ads", "-DB=two -DA=one", "reuse-all"),
-        ("pkg.ads", "-DB=three -DA=one", "instrument-all"),
+    for source, options, expected_sources in (
+        ("test2.adb", "-DVALUE=value3", ["test2.adb"]),
+        ("pkg.adb", "-DVALUE=value1", ["pkg.adb"]),
+        ("pkg.adb", "-DVALUE=value2", ["pkg.adb"]),
+        ("pkg.ads", "-DA=one -DB=two", all_sources),
+        ("pkg.ads", "-DB=two -DA=one", []),
+        ("pkg.ads", "-DB=three -DA=one", all_sources),
     ):
         thistest.log(f"Preprocessing: {source=}, {options=}")
         definitions[source] = options
@@ -103,8 +84,10 @@ for parallel in (False, True):
             ),
             filename="prep2.txt",
         )
-        xcov_instrument(projects[-1], covlevel="stmt", extra_args=extra_args)
-        check_instrumented(f"{parallel=}, {source=}, {options=}", baseline)
+        xcov_instrument(
+            projects[-1], covlevel="stmt", extra_args=extra_args, quiet=False
+        )
+        check_instrumented_sources("instrument.log", expected_sources)
 
     # Only Pkg's spec and body use the default configuration. Keep the main's
     # configuration fixed so its re-instrumentation checks the spec dependency.
@@ -114,10 +97,11 @@ for parallel in (False, True):
             f'* -DDEFAULT={value}\n"test2.adb" -DVALUE=value3\n',
             filename="prep2.txt",
         )
-        xcov_instrument(projects[-1], covlevel="stmt", extra_args=extra_args)
-        check_instrumented(
-            f"{parallel=}, default preprocessing {iteration=}, {value=}",
-            "instrument-all" if iteration in (0, 2) else "reuse-all",
+        xcov_instrument(
+            projects[-1], covlevel="stmt", extra_args=extra_args, quiet=False
+        )
+        check_instrumented_sources(
+            "instrument.log", all_sources if iteration in (0, 2) else []
         )
 
     # Command-line definitions must also invalidate instrumentation when
@@ -133,10 +117,10 @@ for parallel in (False, True):
             projects[-1],
             covlevel="stmt",
             extra_args=extra_args,
+            quiet=False,
         )
-        check_instrumented(
-            f"{parallel=}, preprocessing {value=}",
-            "instrument-all" if changed else "reuse-all",
+        check_instrumented_sources(
+            "instrument.log", all_sources if changed else []
         )
 
 thistest.result()
