@@ -203,6 +203,14 @@ package Outputs is
    --  when performing the cleaning precisely because a fatal error has already
    --  occurred, and we are cleaning up object directories following it.
 
+   procedure Delete_Files
+     (Files      : File_Sets.Set;
+      Keep_Going : Boolean;
+      Trace      : Logging.GNATCOLL_Trace);
+   --  Delete each file in Files, logging its path to Trace before the attempt.
+   --  Report Name_Error or Use_Error and continue if Keep_Going is True.
+   --  Otherwise, the first such error is fatal.
+
 private
 
    type Context_Handle is new Ada.Finalization.Limited_Controlled
