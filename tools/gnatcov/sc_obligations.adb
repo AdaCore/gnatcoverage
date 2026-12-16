@@ -1429,7 +1429,9 @@ package body SC_Obligations is
      (CU : CU_Id; SCO_Fingerprint : Fingerprint_Type) return CU_Bit_Maps is
    begin
       return
-        CU_Vector.Reference (CU).SIDs_Info.Element (SCO_Fingerprint).Bit_Maps;
+        CU_Vector.Constant_Reference (CU).SIDs_Info.Constant_Reference
+          (SCO_Fingerprint)
+          .Bit_Maps;
    end Bit_Maps;
 
    --------------------------
@@ -1441,7 +1443,8 @@ package body SC_Obligations is
    is
    begin
       return
-        CU_Vector.Constant_Reference (CU).SIDs_Info.Element (SCO_Fingerprint)
+        CU_Vector.Constant_Reference (CU).SIDs_Info.Constant_Reference
+          (SCO_Fingerprint)
           .Bit_Maps_Fingerprint;
    end Bit_Maps_Fingerprint;
 
@@ -1454,7 +1457,8 @@ package body SC_Obligations is
    is
    begin
       return
-        CU_Vector.Constant_Reference (CU).SIDs_Info.Element (SCO_Fingerprint)
+        CU_Vector.Constant_Reference (CU).SIDs_Info.Constant_Reference
+          (SCO_Fingerprint)
           .Annotations_Fingerprint;
    end Annotations_Fingerprint;
 
@@ -1467,7 +1471,9 @@ package body SC_Obligations is
       return SCO_Id_Vector_Vector is
    begin
       return
-        CU_Vector.Reference (CU).SIDs_Info.Element (SCO_Fingerprint).Blocks;
+        CU_Vector.Constant_Reference (CU).SIDs_Info.Constant_Reference
+          (SCO_Fingerprint)
+          .Blocks;
    end Blocks;
 
    --------------------
@@ -1480,7 +1486,7 @@ package body SC_Obligations is
       if CU = No_CU_Id then
          return False;
       end if;
-      return CU_Vector.Element (CU).Macro_Info_Map.Contains (SCO);
+      return CU_Vector.Constant_Reference (CU).Macro_Info_Map.Contains (SCO);
    end Has_Macro_Info;
 
    ----------------------
@@ -1493,7 +1499,7 @@ package body SC_Obligations is
       if CU = No_CU_Id then
          return False;
       end if;
-      return CU_Vector.Element (CU).Include_Info_Map.Contains (SCO);
+      return CU_Vector.Constant_Reference (CU).Include_Info_Map.Contains (SCO);
    end Has_Include_Info;
 
    --------------------
