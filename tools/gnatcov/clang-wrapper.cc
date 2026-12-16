@@ -1272,7 +1272,7 @@ clang_CXRewriter_getRewrittenText (CXRewriter Rew, CXSourceRange Rng)
 {
   assert (Rew);
   Rewriter &R = *reinterpret_cast<Rewriter *> (Rew);
-  SourceRange SR = translateCXSourceRange (Rng);
+  CharSourceRange SR = translateCXRangeToCharRange (Rng);
   return createDup (R.getRewrittenText (SR).c_str ());
 }
 
