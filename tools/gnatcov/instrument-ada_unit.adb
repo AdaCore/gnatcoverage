@@ -7553,6 +7553,8 @@ package body Instrument.Ada_Unit is
             Op_N  : Op;
             Op_NK : Ada_Node_Kind_Type;
 
+            Last_Sloc : Slocs.Local_Source_Location := +No_Source_Location;
+
          begin
             --  Logical operator
 
@@ -7564,6 +7566,12 @@ package body Instrument.Ada_Unit is
                   C1 := '!';
                   L := No_Expr;
                   R := N.As_Un_Op.F_Expr;
+
+                  --  For the not operator, make its span go until the end
+                  --  of its child (parentheses or leaf operand)
+
+                  Last_Sloc :=
+                    +Inclusive_End_Sloc (N.As_Un_Op.F_Expr.Sloc_Range);
 
                else
                   declare
@@ -7585,7 +7593,7 @@ package body Instrument.Ada_Unit is
                  (C1   => C1,
                   C2   => C2,
                   From => +Start_Sloc (Op_N),
-                  To   => Slocs.No_Local_Location,
+                  To   => Last_Sloc,
                   SFI  => UIC.SFI,
                   Last => False);
 
