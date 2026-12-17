@@ -611,19 +611,22 @@ package body Instrument.Ada_Unit is
    --  in the form of a quoted string literal), return a name
    --  suitable for construction of a regular identifier.
 
-   function Sloc (N : Ada_Node'Class) return Lk_Slocs.Source_Location
-   is (Lk_Slocs.Start_Sloc (N.Sloc_Range));
+   function Unit_File_Index (N : Ada_Node'Class) return Source_File_Index
+   is (Get_Index_From_Generic_Name
+         (N.Unit.Get_Filename, Kind => Files_Table.Source_File));
+
+   function Start_Sloc (N : Ada_Node'Class) return Lk_Slocs.Source_Location
+   is (Start_Sloc (N.Sloc_Range));
+
+   function End_Sloc (N : Ada_Node'Class) return Lk_Slocs.Source_Location
+   is (End_Sloc (N.Sloc_Range));
 
    function "+"
      (Sloc : Lk_Slocs.Source_Location) return Slocs.Local_Source_Location
    is ((Natural (Sloc.Line), Natural (Sloc.Column)));
 
-   function Unit_File_Index (N : Ada_Node'Class) return Source_File_Index
-   is (Get_Index_From_Generic_Name
-         (N.Unit.Get_Filename, Kind => Files_Table.Source_File));
-
    function Sloc (N : Ada_Node'Class) return Slocs.Source_Location
-   is ((Source_File => Unit_File_Index (N), L => +Sloc (N)));
+   is ((Source_File => Unit_File_Index (N), L => +Start_Sloc (N)));
 
    function Coverage_Disabled
      (UIC : Ada_Unit_Inst_Context; Sloc : Local_Source_Location) return Boolean
@@ -634,7 +637,7 @@ package body Instrument.Ada_Unit is
 
    function Coverage_Disabled
      (UIC : Ada_Unit_Inst_Context; N : Ada_Node'Class) return Boolean
-   is (Coverage_Disabled (UIC, +Sloc (N)));
+   is (Coverage_Disabled (UIC, +Start_Sloc (N)));
    --  Whether coverage is disabled for N, either because we are past an
    --  in-source Cov_Off annotation (UIC.Disable_Coverage), or because N lies
    --  in a region disabled by an external annotation.
@@ -764,7 +767,7 @@ package body Instrument.Ada_Unit is
       Kind : Report_Kind := Diagnostics.Error) is
    begin
       Diagnostics.Report
-        ((Source_File => UIC.SFI, L => +Sloc (Node)), Msg, Kind);
+        ((Source_File => UIC.SFI, L => +Start_Sloc (Node)), Msg, Kind);
    end Report;
 
    procedure Report
@@ -2173,7 +2176,7 @@ package body Instrument.Ada_Unit is
       Bits : constant Decision_Bit_Ids :=
         Allocate_Decision_Bits
           (IC.Unit_Bits,
-           (IC.SFI, +Sloc (SD.Decision)),
+           (IC.SFI, +Start_Sloc (SD.Decision)),
            SD.LL_SCO,
            SD.State,
            Path_Count);
@@ -3798,8 +3801,7 @@ package body Instrument.Ada_Unit is
             declare
                A    : constant Pragma_Argument_Assoc :=
                  Prag_Args.Child (I).As_Pragma_Argument_Assoc;
-               Sloc : constant Slocs.Source_Location :=
-                 (SFI, +Instrument.Ada_Unit.Sloc (A));
+               Sloc : constant Slocs.Source_Location := (SFI, +Start_Sloc (A));
             begin
                if not A.F_Name.Is_Null then
                   Report (A.F_Name, "Identifier not allowed here", Warning);
@@ -3870,8 +3872,7 @@ package body Instrument.Ada_Unit is
          if Handled then
             Process.all
               (Result,
-               (First_Sloc => +Start_Sloc (N.Sloc_Range),
-                Last_Sloc  => +End_Sloc (N.Sloc_Range)));
+               (First_Sloc => +Start_Sloc (N), Last_Sloc => +End_Sloc (N)));
          end if;
 
          --  Annotate pragmas cannot be nested into one another
@@ -7583,12 +7584,12 @@ package body Instrument.Ada_Unit is
                Append_SCO
                  (C1   => C1,
                   C2   => C2,
-                  From => +Sloc (Op_N),
+                  From => +Start_Sloc (Op_N),
                   To   => Slocs.No_Local_Location,
                   SFI  => UIC.SFI,
                   Last => False);
 
-               Hash_Entries.Append ((Sloc (N), SCOs.SCO_Table.Last));
+               Hash_Entries.Append ((Start_Sloc (N), SCOs.SCO_Table.Last));
 
                if not L.Is_Null then
                   Output_Decision_Operand (L, Decision_Static);
@@ -7666,7 +7667,7 @@ package body Instrument.Ada_Unit is
             E      : Expr'Class;
             New_SI : aliased in out Default_MCDC_State_Inserter)
          is
-            Loc : constant Lk_Slocs.Source_Location := Sloc (E);
+            Loc : constant Lk_Slocs.Source_Location := Start_Sloc (E);
 
             Is_Contract : constant Boolean :=
               T in 'A' | 'P'
@@ -8942,10 +8943,6 @@ package body Instrument.Ada_Unit is
       N    : Ada_Node'Class;
       Decl : Basic_Decl'Class)
    is
-      function Local_Sloc
-        (Sloc : Lk_Slocs.Source_Location) return Slocs.Local_Source_Location
-      is ((Line => Natural (Sloc.Line), Column => Natural (Sloc.Column)));
-
       Decl_SFI      : constant Source_File_Index :=
         Get_Index_From_Generic_Name
           (Decl.Unit.Get_Filename, Kind => Files_Table.Source_File);
@@ -8955,11 +8952,10 @@ package body Instrument.Ada_Unit is
              (Source_File => UIC.SFI,
               L           =>
                 Slocs.Local_Source_Location_Range'
-                  (First_Sloc => Local_Sloc (Start_Sloc (N.Sloc_Range)),
-                   Last_Sloc  => Local_Sloc (End_Sloc (N.Sloc_Range)))),
+                  (First_Sloc => +Start_Sloc (N), Last_Sloc => +End_Sloc (N))),
          Name         =>
            +Langkit_Support.Text.To_UTF8 (Decl.P_Defining_Name.F_Name.Text),
-         Sloc         => Local_Sloc (Sloc (N)),
+         Sloc         => +Start_Sloc (N),
          Identifier   =>
            (Decl_SFI  => Decl_SFI,
             Decl_Line => Natural (Decl.Sloc_Range.Start_Line)),
