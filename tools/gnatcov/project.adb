@@ -191,6 +191,10 @@ package body Project is
        (Key_Type     => Compilation_Unit,
         Element_Type => Unit_Info);
 
+   function Is_Header (Source : GPR2.Build.Source.Object) return Boolean;
+   --  Whether Source is a C/C++ header file. Headers are not units: their
+   --  code is assessed as part of the units that include them.
+
    procedure Add_Unit
      (Units         : in out Unit_Maps.Map;
       Cur           : out Unit_Maps.Cursor;
@@ -321,6 +325,17 @@ package body Project is
       return (GPR2_Coverage_Package, GPR2."+" (GPR2.Name_Type (A'Image)));
    end "+";
 
+   ---------------
+   -- Is_Header --
+   ---------------
+
+   function Is_Header (Source : GPR2.Build.Source.Object) return Boolean is
+   begin
+      return
+        Source.Language in GPR2.C_Language | GPR2.CPP_Language
+        and then Source.Kind = GPR2.S_Spec;
+   end Is_Header;
+
    --------------
    -- Add_Unit --
    --------------
@@ -336,24 +351,21 @@ package body Project is
         +Fold_Filename_Casing (Original_Name);
       Unit_Name : constant Compilation_Unit := To_Compilation_Unit (Source);
 
-      Ignored_Inserted : Boolean;
-      Is_Header        : Boolean := False;
-   begin
       --  Disable warnings for header files as they do not have a corresponding
       --  library file.
 
-      if Language in C_Family_Language and then Source.Kind = GPR2.S_Spec then
-         Is_Header := True;
-      end if;
+      Header : constant Boolean := Is_Header (Source);
 
+      Ignored_Inserted : Boolean;
+   begin
       Units.Insert
         (Key      => Unit_Name,
          New_Item =>
            (Original_Name             => Orig_Name,
             Present_In_Projects       => False,
             Language                  => Language,
-            LI_Seen                   => Is_Header,
-            Warned_About_Missing_Info => Is_Header),
+            LI_Seen                   => Header,
+            Warned_About_Missing_Info => Header),
          Position => Cur,
          Inserted => Ignored_Inserted);
    end Add_Unit;
@@ -1107,6 +1119,10 @@ package body Project is
       --  names considered before inclusion/exclusion, to compute the
       --  coverage of the --units and --excluded-units patterns.
 
+      Candidate_Headers : String_Vectors.Vector;
+      --  Likewise for headers. They do not cover patterns, but a pattern
+      --  that matches only headers deserves a more explicit warning.
+
       procedure Process_Project (Project : GPR2.Project.View.Object);
       --  Compute the list of units of interest in Project and call
       --  Enumerate_In_Single_Projects for Project.
@@ -1186,8 +1202,15 @@ package body Project is
                      return;
                   end if;
 
+                  --  A header is not a unit, so matching one must not count as
+                  --  a use of a --units or --excluded-units pattern.
+
                   if Selection_Overridden then
-                     Candidate_Units.Append (+Unit_Name);
+                     if Is_Header (Source) then
+                        Candidate_Headers.Append (+Unit_Name);
+                     else
+                        Candidate_Units.Append (+Unit_Name);
+                     end if;
                   end if;
 
                   if (not Units_Specified
@@ -1305,23 +1328,43 @@ package body Project is
          procedure Report_Uncovered_Patterns
            (Patterns : String_Vectors.Vector; Option : String)
          is
-            Units : String_Vectors.Vector := Candidate_Units;
-            --  Copy of the corpus, as Match_Pattern_List filters it in place
+            Units   : String_Vectors.Vector := Candidate_Units;
+            Headers : String_Vectors.Vector := Candidate_Headers;
+            --  Copies of the corpora, as Match_Pattern_List filters them in
+            --  place.
 
             Patterns_Not_Covered : String_Sets.Set := To_String_Set (Patterns);
             --  Patterns that do not match any of the candidate units
+
+            Patterns_Not_Matching_Headers : String_Sets.Set :=
+              To_String_Set (Patterns);
+            --  Patterns that do not match any of the candidate headers
          begin
             Match_Pattern_List
               (Patterns_List        => Patterns,
                Strings_List         => Units,
                Patterns_Not_Covered => Patterns_Not_Covered);
+            Match_Pattern_List
+              (Patterns_List        => Patterns,
+               Strings_List         => Headers,
+               Patterns_Not_Covered => Patterns_Not_Matching_Headers);
             for Pattern of Patterns_Not_Covered loop
-               Warn
-                 ("no unit "
-                  & (+Pattern)
-                  & " (from "
-                  & Option
-                  & ") in the projects of interest");
+               if Patterns_Not_Matching_Headers.Contains (Pattern) then
+                  Warn
+                    ("no unit "
+                     & (+Pattern)
+                     & " (from "
+                     & Option
+                     & ") in the projects of interest");
+               else
+                  Warn
+                    (+Pattern
+                     & " (from "
+                     & Option
+                     & ") does not designate the main file of any"
+                     & " compilation unit in the projects of interest"
+                     & " (only headers)");
+               end if;
             end loop;
          end Report_Uncovered_Patterns;
 
@@ -1439,7 +1482,12 @@ package body Project is
       Patterns_Not_Covered : String_Sets.Set;
       --  Patterns that do not match any of the present unit
 
+      Patterns_Not_Matching_Headers : String_Sets.Set;
+      --  Patterns that do not match any of the present headers. Used to
+      --  give a more explicit warning for patterns matching only headers.
+
       Unit_Names     : String_Vectors.Vector;
+      Header_Names   : String_Vectors.Vector;
       Selected_Units : String_Sets.Set;
 
       Cur : Unit_Maps.Cursor;
@@ -1469,11 +1517,22 @@ package body Project is
       -----------------------
 
       procedure Collect_Unit_Name
-        (Source : GPR2.Build.Source.Object; Unit_Name : String)
-      is
-         pragma Unreferenced (Source);
+        (Source : GPR2.Build.Source.Object; Unit_Name : String) is
       begin
-         Unit_Names.Append (+Unit_Name);
+         --  A header is not a unit, so matching one must not count as a use
+         --  of the pattern. Otherwise, a pattern designating only headers
+         --  would be silently accepted, although it has no effect on the
+         --  analysis.
+         --
+         --  Still match headers against the patterns: this is what decides
+         --  whether they belong to Units. Ignoring headers here would remove
+         --  them from Units, and thus change the --dump-units-to output.
+
+         if Is_Header (Source) then
+            Header_Names.Append (+Unit_Name);
+         else
+            Unit_Names.Append (+Unit_Name);
+         end if;
       end Collect_Unit_Name;
 
       -------------------------
@@ -1502,6 +1561,7 @@ package body Project is
       List_From_Project
         (Prj, List_Attr, List_File_Attr, Add_Pattern'Access, Defined);
       Patterns_Not_Covered := To_String_Set (Unit_Patterns);
+      Patterns_Not_Matching_Headers := Patterns_Not_Covered;
 
       if not Defined then
          return;
@@ -1513,26 +1573,43 @@ package body Project is
 
       Iterate_Source_Files (Prj, Collect_Unit_Name'Access, Recursive => False);
 
-      --  Match all names together so each pattern is compiled only once
-
       Match_Pattern_List
         (Patterns_List        => Unit_Patterns,
          Strings_List         => Unit_Names,
          Patterns_Not_Covered => Patterns_Not_Covered);
+      Match_Pattern_List
+        (Patterns_List        => Unit_Patterns,
+         Strings_List         => Header_Names,
+         Patterns_Not_Covered => Patterns_Not_Matching_Headers);
       Selected_Units := To_String_Set (Unit_Names);
+
+      for Name of Header_Names loop
+         Selected_Units.Include (Name);
+      end loop;
 
       Iterate_Source_Files
         (Prj, Process_Source_File'Access, Recursive => False);
 
       for Pattern of Patterns_Not_Covered loop
-         Warn
-           ("no unit "
-            & (+Pattern)
-            & " in project "
-            & String (Prj.Name)
-            & " ("
-            & (+Attr_For_Pattern.Element (Pattern))
-            & " attribute)");
+         if Patterns_Not_Matching_Headers.Contains (Pattern) then
+            Warn
+              ("no unit "
+               & (+Pattern)
+               & " in project "
+               & String (Prj.Name)
+               & " ("
+               & (+Attr_For_Pattern.Element (Pattern))
+               & " attribute)");
+         else
+            Warn
+              (+Pattern
+               & " ("
+               & (+Attr_For_Pattern.Element (Pattern))
+               & " attribute) does not designate the main file of any"
+               & " compilation unit in project "
+               & String (Prj.Name)
+               & " (only headers)");
+         end if;
       end loop;
    end Units_From_Project;
 
