@@ -12,11 +12,11 @@ from SUITE.tutils import gprfor
 
 
 for source, expected_cov in (
-    ("main.c", {"+": {4, 5, 6, 7}}),
+    ("comments.c", {"+": {4, 5, 6, 7}}),
     ("literals.cpp", {"+": {34, 35, 36}}),
 ):
     thistest.log(f"============= {source} ===============")
-    wd = Wdir("tmp_" + source)
+    wd = Wdir("tmp_" + source.split(".")[0])
     build_run_and_coverage(
         gprsw=GPRswitches(
             gprfor(
