@@ -6065,6 +6065,8 @@ package body SC_Obligations is
             end if;
 
          when '!'                                     =>
+            SCO_Vector.Update_Element
+              (State.Current_Decision, Update_Decision_Sloc'Access);
             BDD.Process_Not (New_Operator_SCO (Op_Not), State.Current_BDD);
 
          when '&'                                     =>
