@@ -659,6 +659,37 @@ package Files_Table is
      (Ckpt : access constant LLVM_JSON_Checkpoints.LLVM_Coverage_Ckpt);
    --  Use the JSON loaded checkpoint to create file tables,
 
+   type Preprocessing_Context is private;
+   --  Lexical state when traversing preprocessed C/C++ source in line order.
+   --
+   --  This context is used to determine whether a given line of already
+   --  preprocessed text contains a preprocessing directive, in particular the
+   --  gnu line directives of the form
+   --
+   --  # <lineno> <filename> <flags>
+   --
+   --  There are thus several assumptions that need to hold when using this
+   --  with Process_Line:
+   --    - The file from which the inspected lines come must have been already
+   --      preprocessed,
+   --    - the preprocessor won't insert directives on the same line as other
+   --      existing content, including comments,
+   --    - User's won't have block comments starting on the same line as a
+   --      directive. (e.g. #pragma message("foo") /* some comment).
+   --
+   --  Preprocessing has already spliced backslash-newline sequences outside
+   --  raw strings. A default-initialized context starts outside any literal
+   --  or comment.
+
+   procedure Process_Line
+     (Self         : in out Preprocessing_Context;
+      Line         : String;
+      Is_Directive : out Boolean);
+   --  Set Is_Directive if Line starts with optional whitespace and a # outside
+   --  a comment or literal. Otherwise scan Line to update Self, tracking block
+   --  comments and ordinary/character/raw literals, including escapes.
+   --  Call exactly once per line, including lines from other source files.
+
    procedure Postprocess_Source
      (Preprocessed_Filename : String; Postprocessed_Filename : String);
    --  Specific to the C instrumentation.
@@ -697,6 +728,15 @@ package Files_Table is
    --    "-Wimplicit-fallthrough"
 
 private
+
+   type Lexical_State is
+     (Code, Block_Comment, String_Literal, Character_Literal, Raw_String);
+
+   type Preprocessing_Context is record
+      State   : Lexical_State := Code;
+      Raw_End : Unbounded_String;
+      --  Closing delimiter of the current C++ raw string
+   end record;
 
    Empty_Line_Info : constant Line_Info_Access := new Line_Info;
 
