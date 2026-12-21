@@ -202,7 +202,7 @@
                   "uri": "foo.adb"
                 },
                 "region": {
-                  "startColumn": 10,
+                  "startColumn": 6,
                   "startLine": 14
                 }
               }
@@ -433,7 +433,7 @@
                   "uri": "main.adb"
                 },
                 "region": {
-                  "startColumn": 10,
+                  "startColumn": 6,
                   "startLine": 19
                 }
               }
