@@ -1,5 +1,10 @@
 #include <stdbool.h>
-#include <stdio.h>
+
+char *
+id (char *id)
+{
+  return id;
+}
 
 void
 root_not (bool a, bool b)
@@ -7,7 +12,7 @@ root_not (bool a, bool b)
   if (!(         // # not-start
         a && b)) // # decision
     {
-      puts ("root_not");
+      id ("root_not");
     }
 }
 
@@ -17,7 +22,7 @@ root_par (bool a, bool b)
   if ((          // # nothing
         a && b)) // # par-start
     {
-      puts ("root_par");
+      id ("root_par");
     }
 }
 
