@@ -12,8 +12,10 @@
     origin: traces/two.srctrace
   * SCO decision for: X = 1
     origin: c.ckpt
+    origin: traces/two.srctrace
   * SCO condition for: X = 1
     origin: c.ckpt
+    origin: traces/two.srctrace
 <src_mapping> for: Dummy := X;
   * SCO statement for: Dummy := X;
     origin: c.ckpt
@@ -114,14 +116,20 @@
     origin: c.ckpt
     origin: traces/two.srctrace
   * SCO decision for: X < 0
+    origin: c.ckpt
+    origin: traces/two.srctrace
   * SCO condition for: X < 0
+    origin: c.ckpt
+    origin: traces/two.srctrace
 <src_mapping> for: if X = 2 then
   * SCO statement for: if X = 2
     origin: c.ckpt
     origin: traces/two.srctrace
   * SCO decision for: X = 2
+    origin: c.ckpt
     origin: traces/two.srctrace
   * SCO condition for: X = 2
+    origin: c.ckpt
     origin: traces/two.srctrace
 <src_mapping> for: procedure Foo (L,R : Boolean) is
   * SCO function for: procedure Foo (L,R : Boolean)
