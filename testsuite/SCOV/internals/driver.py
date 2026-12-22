@@ -1338,7 +1338,7 @@ class SCOV_helper_gpr(SCOV_helper):
             if extension == ".adb" or extension == ".ads":
                 if not self.is_subunit(soi):
                     uoi.add(no_ext(os.path.basename(soi)).replace("-", "."))
-            elif extension != ".h":
+            elif extension not in (".h", ".hh"):
                 uoi.add(os.path.basename(soi))
 
         return uoi
