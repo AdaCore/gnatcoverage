@@ -2329,12 +2329,9 @@ package body Coverage.Source is
                end Set_Known_Outcome_Taken;
 
             begin
-               if Log_Origins and then Outcome_Info.Outcome then
-                  --  The outcome True of this decision has been reached
-                  --  therefore Tacefile is an origin of coverage. Record this.
+               if Log_Origins then
                   Log_Coverage_Origin (Tracefile, BM.Decision_Bits (J).D_SCO);
                end if;
-
                Update_SCI (Outcome_Info.D_SCO, Set_Known_Outcome_Taken'Access);
             end;
          end if;
@@ -2368,9 +2365,7 @@ package body Coverage.Source is
             begin
                if Log_Origins then
                   for Cond in Cond_Values'Range loop
-                     if Cond_Values (Cond) = True then
-                        --  This condition is evaluated to True therefore
-                        --  Tracefile is an origin of coverage. Record this.
+                     if Cond_Values (Cond) in True | False then
                         Log_Coverage_Origin
                           (Tracefile,
                            SC_Obligations.Condition (MCDC_Info.D_SCO, Cond));
@@ -2777,10 +2772,12 @@ package body Coverage.Source is
             if Switches.Compute_Origins
               and then
                 (CP_SCI.Known_Outcome_Taken (True)
-                 or else CP_SCI.Outcome_Taken (True))
+                 or else CP_SCI.Outcome_Taken (True)
+                 or else CP_SCI.Known_Outcome_Taken (False)
+                 or else CP_SCI.Outcome_Taken (False))
             then
                --  The outcome True of this decision has been reached therefore
-               --  Tacefile is an origin of coverage. Record this.
+               --  Tracefile is an origin of coverage. Record this.
                Log_Coverage_Origin (Ckpt_Filename, SCO);
             end if;
 
@@ -2796,7 +2793,7 @@ package body Coverage.Source is
                   if Switches.Compute_Origins then
                      for Cond in E.Values.First_Index .. E.Values.Last_Index
                      loop
-                        if E.Values (Cond) = True then
+                        if E.Values (Cond) in True | False then
                            --  This condition is evaluated to True therefore
                            --  Tracefile is an origin of coverage. Record this.
                            Log_Coverage_Origin
