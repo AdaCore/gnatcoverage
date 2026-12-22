@@ -15,8 +15,12 @@
     origin: traces/zero.srctrace
   * SCO decision for: X = 1
     origin: traces/one.srctrace
+    origin: traces/two.srctrace
+    origin: traces/zero.srctrace
   * SCO condition for: X = 1
     origin: traces/one.srctrace
+    origin: traces/two.srctrace
+    origin: traces/zero.srctrace
 <src_mapping> for: Dummy := X;
   * SCO statement for: Dummy := X;
     origin: traces/one.srctrace
@@ -122,16 +126,26 @@
     origin: traces/two.srctrace
     origin: traces/zero.srctrace
   * SCO decision for: X < 0
+    origin: traces/one.srctrace
+    origin: traces/two.srctrace
+    origin: traces/zero.srctrace
   * SCO condition for: X < 0
+    origin: traces/one.srctrace
+    origin: traces/two.srctrace
+    origin: traces/zero.srctrace
 <src_mapping> for: if X = 2 then
   * SCO statement for: if X = 2
     origin: traces/one.srctrace
     origin: traces/two.srctrace
     origin: traces/zero.srctrace
   * SCO decision for: X = 2
+    origin: traces/one.srctrace
     origin: traces/two.srctrace
+    origin: traces/zero.srctrace
   * SCO condition for: X = 2
+    origin: traces/one.srctrace
     origin: traces/two.srctrace
+    origin: traces/zero.srctrace
 <src_mapping> for: procedure Foo (L,R : Boolean) is
   * SCO function for: procedure Foo (L,R : Boolean)
     origin: traces/two.srctrace
