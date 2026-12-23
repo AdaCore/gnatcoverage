@@ -306,6 +306,11 @@ coverage annotation as in the :cmd-option:`--annotate=xcov` case. Lines with
 obligations are colorized in green, orange or red for ``+``, ``!`` or ``-``
 coverage respectively.
 
+When generating the html coverage report with the `--origins` switch, the
+coverage origins are included in the generated report. The lines that are
+entirely or partially covered are annotated with the trace files and
+checkpoints responsible for the coverage of each source coverage obligation.
+
 See the :ref:`sample annotated source <sample_sc_html_unit>` appendix for a
 sample of html annotated source.
 
