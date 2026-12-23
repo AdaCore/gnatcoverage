@@ -317,12 +317,18 @@ package body Annotations.Dynamic_Html is
 
          if Switches.Compute_Origins then
             declare
-               Origin_Filenames : constant JSON_Value := Create_Object;
+               Origin_Filenames : JSON_Array;
             begin
                for Id in Origin_Files.First_Index .. Origin_Files.Last_Index
                loop
-                  Origin_Filenames.Set_Field
-                    (Img (Id), +Origin_Files.Element (Id));
+                  declare
+                     Origins_Info : constant JSON_Value := Create_Object;
+                  begin
+                     Origins_Info.Set_Field ("id", +Img (Id));
+                     Origins_Info.Set_Field
+                       ("filename", +Origin_Files.Element (Id));
+                     Append (Origin_Filenames, Origins_Info);
+                  end;
                end loop;
                Pp.JSON.Set_Field ("originFiles", Origin_Filenames);
             end;
